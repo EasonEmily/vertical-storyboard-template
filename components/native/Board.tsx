@@ -41,7 +41,7 @@ export function Board({ui}:{ui:UiStrings}){
     else{show(true);requestAnimationFrame(()=>preview.current?.scrollIntoView({block:'start'}))}
    }catch{status('error')}
  }
- return <div data-tool="board" data-capability="board">
+ return <div data-tool="board" data-capability="board" data-operation="board">
   <ToolFrame id="board" label={ui.board} className="editor" state={state} error="pdf_failed">
    <fieldset disabled={busy}>
    <div className="tools">
@@ -70,12 +70,12 @@ export function Board({ui}:{ui:UiStrings}){
     <button disabled={busy} onClick={()=>open?show(false):output(false)}>{open?ui.close:ui.preview}</button>
     {filled&&<button disabled={busy} onClick={()=>change(fresh())}>{ui.reset}</button>}
    </div>
-   {state==='working'&&<progress value={progress} max={100} aria-label={ui.generating}/>}
+   {state==='working'&&<progress value={progress} max={frames} aria-label={ui.generating}/>}
    {state==='error'&&<p role="alert">{ui.exportError}</p>}
    <div data-tool-output="board" aria-live="polite">
     {result&&result.sheet===board&&<div className="receipt" data-state="result">{ui.ready}: {frames} {ui.frames}, {paper} <button onClick={()=>{show(true);setTimeout(()=>window.print(),150)}}>{ui.print}</button></div>}
    </div>
-   {open&&result&&<div className="proof" ref={preview}><style>{`@page{size:${result.sheet.paper};margin:0}`}</style>{result.pages.map((src,i)=><img key={i} src={src} alt={`${ui.page} ${i+1}`}/>)}</div>}
+   {open&&result&&<div className="proof" ref={preview}><style>{`@page{size:${result.sheet.paper} landscape;margin:0}`}</style>{result.pages.map((src,i)=><img key={i} src={src} alt={`${ui.page} ${i+1}`}/>)}</div>}
   </ToolFrame>
  </div>
 }

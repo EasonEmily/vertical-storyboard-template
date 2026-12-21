@@ -17,6 +17,7 @@
 
 /** Every string the site's code uses, in the primary language. */
 const primary = {
+ policy:"Privacy Policy",
 reading:"Reading image…",
  paper:"Paper",letter:"Letter",a4:"A4", options:"More options",
  board:"Vertical Storyboard Template", page:"Page", shot:"Shot", continues:"See page", continued:"Notes continued", skip:"Skip to content", menu:"Menu", credit:"Built with ShipSite", frames:"Frames", notes:"Shot notes", image:"Add image", replace:"Replace image", remove:"Remove image", move:"Move", earlier:"Move earlier", later:"Move later", undo:"Undo", redo:"Redo", blank:"Download blank PDF", filled:"Download filled PDF", generating:"Preparing PDF…", preview:"Print preview", print:"Print", close:"Close preview", photoError:"Could not read this image. Try another PNG or JPEG.", exportError:"Could not create the PDF. Please try again. Your shots are still here.", ready:"PDF ready", reset:"Start over", faq:"Frequently asked questions", start:"Make a storyboard",

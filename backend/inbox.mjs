@@ -22,7 +22,7 @@ export async function inbox(request,env) {
       return reply(stored.success?200:503);
     }
     if(url.pathname!=='/api/_site/events') return reply(404);
-    if(!/^(page_view|task_start|task_complete|task_error|stylesheet_error|stylesheet_recovered|price_view|download|tool_start|tool_complete|tool_error)$/.test(data.name)) return reply(400);
+    if(!/^(page_view|task_start|task_complete|task_error|stylesheet_error|stylesheet_recovered|price_view|file_selected|file_ready|export|download|tool_start|tool_complete|tool_error)$/.test(data.name)) return reply(400);
     const props={};
     for(const [key,value] of Object.entries(data.props||{})) {
       if(/^(tool|tool_id|operation|capability|reason|code|error|duration_ms|elapsed_ms|retry|probe|site_version_id|experiment|variant|where|moment|offer|product|tier|format|source|device|status|step|funnel)$/.test(key) && ['number','boolean','string'].includes(typeof value) && String(value).length<160) props[key]=value;

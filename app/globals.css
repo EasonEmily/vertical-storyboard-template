@@ -62,3 +62,13 @@ form[data-shipsite-contact] :is(input,textarea):hover{border-color:#00483a}
 form[data-shipsite-contact] :is(input,textarea):focus-visible{outline:3px solid #00785c;outline-offset:3px}
 form[data-shipsite-contact] button:disabled{background:#46685e;cursor:wait}
 [data-shipsite-status]:empty{display:none}
+.policy-index{display:flex;flex-wrap:wrap;gap:8px 24px;max-width:78ch;margin-inline:auto}
+.policy-index a{display:inline-flex;align-items:center;min-height:40px;text-decoration:underline;text-underline-offset:4px}
+.tier{padding:clamp(20px,2vw,32px);background:#edf3f0;color:#173d34;border-radius:14px;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.tier:first-child{background:#c7eedc}
+.tier strong{font-size:2em;line-height:1.2;font-variant-numeric:tabular-nums}
+.tier .return{margin-top:auto}
+.pricing table{width:100%;font-variant-numeric:tabular-nums;text-align:left;border-collapse:collapse}
+.pricing th,.pricing td{padding:16px;white-space:nowrap}
+.pricing thead{background:#173d34;color:white}
+.pricing tr:nth-child(even){background:#edf3f0}
