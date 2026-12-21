@@ -1,0 +1,160 @@
+{
+  "title": "Vertical Storyboard Template — Free PDF Maker",
+  "description": "Use Vertical Storyboard Template to plan upright shots, add notes and optional images, and download a free PDF without signing in.",
+  "h1": "Vertical Storyboard Template",
+  "heroText": "Vertical Storyboard Template gives you a free printable PDF for a vertical video shoot. Download it without signing in.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "frame-count",
+      "title": "Pick a frame count",
+      "body": "Give each panel one job. When the audience needs to see something the current angle cannot show clearly, give that view a panel of its own.",
+      "items": [
+        {
+          "title": "2 frames: show a change",
+          "body": "Use one view for the starting condition and the other for the result. For a desk makeover, keep the camera in the same position so the change in the desk reads immediately."
+        },
+        {
+          "title": "3 frames: show the action",
+          "body": "Use the middle panel for the step that connects the first and last images. In a recipe clip, a bowl of dry ingredients and a finished dough need a mixing shot between them."
+        },
+        {
+          "title": "6 frames: plan the cutaways",
+          "body": "Give supporting views a place alongside the main action. For a product demo, reserve an insert for the control being pressed and another for the indicator that confirms the press worked."
+        }
+      ]
+    },
+    {
+      "id": "format-and-print",
+      "title": "Frame shape and paper",
+      "body": "The 9:16 frames measure nine units wide by sixteen high. [MDN’s guide to aspect ratio](https://developer.mozilla.org/en-US/docs/Web/CSS/aspect-ratio) explains this width-to-height notation (read December 20, 2026).",
+      "items": [
+        {
+          "title": "Read the panel edges",
+          "body": "Portrait paper orientation describes the sheet, not the camera view. A tall page can hold wide panels. Judge camera framing inside the inner panel edges, not against the outline of the page."
+        },
+        {
+          "title": "Make room for handwriting",
+          "body": "For a blank storyboard, leave notes and images empty. Before making copies for the crew, sketch in one printed panel with the pen you’ll use on set and check that there’s room for arrows."
+        },
+        {
+          "title": "Allow for printer margins",
+          "body": "In print preview, match the paper size to the stock in the tray. If the printer clips an edge, try fitting the page uniformly instead of stretching its width and height separately."
+        }
+      ]
+    },
+    {
+      "id": "shot-notes-example",
+      "title": "Plan a three-shot pour",
+      "body": "Try this shot sequence for a café clip. The viewer needs to know where the cup is, see the pour, then recognize the drink they can order.",
+      "steps": [
+        {
+          "title": "01 · Set the cup down",
+          "body": "Write: ‘Counter height. Cup enters from the right and stops on the coaster. Leave a beat before the next cut.’ A location photo can show the counter edge you want in view."
+        },
+        {
+          "title": "02 · Show the pour",
+          "body": "Write: ‘Tight on the rim. Keep the stream visible from the top edge to the cup. Start recording before the milk moves.’ This tells the operator which part of the movement matters."
+        },
+        {
+          "title": "03 · Hold the finished drink",
+          "body": "Write: ‘Cup in the lower half. Leave the upper half clear for the drink name. Hold still after the hand leaves.’ The empty space is a framing instruction for the shoot."
+        }
+      ]
+    },
+    {
+      "id": "revise-the-board",
+      "title": "Revise before the shoot",
+      "body": "Edit the shot notes and optional images as the plan changes. Reorder the shots to test what the viewer learns at each cut.",
+      "steps": [
+        {
+          "title": "Find the missing cue",
+          "body": "Read the board without saying the voiceover aloud. If you can’t tell which object a hand is reaching for, change the view or write where that object enters the frame."
+        },
+        {
+          "title": "Distinguish intent from logistics",
+          "body": "Write ‘hold until the label faces camera’ instead of ‘get a nice product shot.’ Keep crew call times and equipment pickup details on a separate production sheet, where they’re easier to find."
+        },
+        {
+          "title": "Compare two openings",
+          "body": "Try putting the payoff first if the setup is slow. Use undo to recover the original edit or redo to return to the alternative. Decide which opening makes the next image easier to understand."
+        }
+      ]
+    },
+    {
+      "id": "export-and-limits",
+      "title": "Hand off the file",
+      "body": "The download matches the current board, with shot numbers for reference. Notes that need more room continue on additional pages.",
+      "steps": [
+        {
+          "title": "Give the file a revision name",
+          "body": "Rename the download with the shoot and revision, such as cafe-pour-v2.pdf. Send that exact filename to the crew so no one marks up an older copy from the same conversation."
+        },
+        {
+          "title": "Call out changes by number",
+          "body": "When sharing a revision, say which shot changed and why. ‘Shot 02 now starts before the pour’ gives the camera operator something to check without comparing two files panel by panel."
+        },
+        {
+          "title": "Send the whole document",
+          "body": "Attach the file rather than taking a screenshot of the first page. If you only need a few pages on set, identify the ones to print before leaving out pages from the packet."
+        }
+      ]
+    },
+    {
+      "id": "board-or-shot-list",
+      "title": "Board or shot list?",
+      "body": "A storyboard is a visual plan for what the audience sees. A shot list is a practical order for getting those views filmed, which can differ from the order they appear in the edit.",
+      "items": [
+        {
+          "title": "Group setups separately",
+          "body": "If the first and final views use the same tripod position, you can record them together. On your shoot list, write the storyboard references beside the setup so the editor can find both takes."
+        },
+        {
+          "title": "Mark priorities before call time",
+          "body": "Agree on the one image the story cannot work without. If the café is only available for an hour, shoot the pour before spending time on alternate views of the counter."
+        },
+        {
+          "title": "Use references with a purpose",
+          "body": "A rehearsal still can show where the performer stands; a product photo can show which side faces camera. If a reference has distracting details, name the one thing the crew should copy."
+        }
+      ]
+    },
+    {
+      "id": "more-room-for-notes",
+      "title": "Download or build a board",
+      "body": "[StudioBinder’s template page](https://www.studiobinder.com/blog/downloads/storyboard-template/) offers a template pack and a separate sign-up link to create a board online (read December 20, 2026). Here you can start with the frame count you need and prepare the handoff in the same place.",
+      "items": [
+        {
+          "title": "Start from the decision",
+          "body": "When the angle is the only question, a rough outline of the subject and the edges of the set may be enough. Save detailed reference images for shots that depend on exact placement."
+        },
+        {
+          "title": "Keep the handoff focused",
+          "body": "For a solo shoot, shorthand may work. When handing the board to someone else, spell out up, down, left, or right from the camera’s viewpoint so the direction survives the handoff."
+        }
+      ]
+    },
+    {
+      "id": "site-information",
+      "title": "About the site",
+      "body": "This is an independent site run by its owner. See [how the storyboard is made](/about/) and [what happens to your inputs](/privacy/)."
+    },
+    {
+      "id": "return-to-tool",
+      "title": "Ready to plan your shots?",
+      "body": "[Make your storyboard](/#storyboard-tool)."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Vertical Storyboard Template",
+    "url": "https://site.example/",
+    "applicationCategory": "MultimediaApplication",
+    "offers": {
+      "@type": "Offer",
+      "price": 0,
+      "priceCurrency": "USD"
+    }
+  }
+}

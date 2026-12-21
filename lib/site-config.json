@@ -1,0 +1,925 @@
+{
+  "title": "Vertical Storyboard Template",
+  "description": "Plan vertical shots in 9:16 frames, add shot notes, and download a printable storyboard PDF without signing in.",
+  "brandName": "Vertical Storyboard Template",
+  "domain": "vertical-storyboard-template.shipsite-preview.dev",
+  "language": "en",
+  "locales": [],
+  "routes": [
+    {
+      "path": "/",
+      "contentKey": "home",
+      "title": "Vertical Storyboard Template — Free PDF Maker",
+      "description": "Use Vertical Storyboard Template to plan upright shots, add notes and optional images, and download a free PDF without signing in.",
+      "index": true,
+      "canonical": "/",
+      "navLabel": "Vertical Storyboard Template",
+      "role": "home",
+      "routeArchetype": "home_tool",
+      "indexPolicy": "index",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/",
+      "coverageMode": "direct_screen",
+      "representativeScreenId": null,
+      "designIrHash": "31e8dc0f0d642d4ddc3b88f23a107a08c16e0ac780a7e25f6a072ca8238b1f02",
+      "requiredStates": [
+        "empty",
+        "selected_or_uploaded",
+        "processing",
+        "success",
+        "validation_error",
+        "runtime_error",
+        "reset"
+      ],
+      "requiredActions": [
+        "select_or_upload",
+        "preview_source",
+        "start_or_confirm_processing",
+        "preview_result",
+        "download",
+        "replace_or_reset"
+      ],
+      "copyContractRef": "copy:21c5077f2df0f0ecd400c7f19ce93ddaaa6002cff46be5c30e89ed5f41f0ef80",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/about/",
+      "contentKey": "about",
+      "title": "About Vertical Storyboard Template",
+      "description": "See how Vertical Storyboard Template makes your file and what to check before sharing it with a crew.",
+      "index": false,
+      "canonical": "/about/",
+      "navLabel": "About",
+      "role": "about",
+      "routeArchetype": "article_guide",
+      "indexPolicy": "noindex",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/about/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "f3ec0ec76618cf104c737e2b494a8f4461b6fcd9790dbe7cc7e2680ccb403772",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_context",
+        "follow_contextual_cta"
+      ],
+      "copyContractRef": "copy:58ba8475cce962b208c9f526087811914d025dafc88ee50708697dfdf3c7e618",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/privacy/",
+      "contentKey": "privacy",
+      "title": "Vertical Storyboard Template Privacy",
+      "description": "See what stays in your browser when you make a storyboard and what you send when you contact the site.",
+      "index": false,
+      "canonical": "/privacy/",
+      "navLabel": "Privacy",
+      "role": "legal",
+      "routeArchetype": "legal",
+      "indexPolicy": "noindex",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/privacy/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "f4119ba6769f27fd909d2bfe8792464da98be84f6b4b0efa17cb663832ccef0a",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_document",
+        "return_to_product"
+      ],
+      "copyContractRef": "copy:d54f485cd9d49e213cb99eff7ba7ed897da16d90f28c1c8732ccb7ec1e485702",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/contact/",
+      "contentKey": "contact",
+      "title": "Vertical Storyboard Template Contact",
+      "description": "Use the contact form for storyboard output issues, feature requests, billing questions or privacy requests.",
+      "index": false,
+      "canonical": "/https://site.example/contact/",
+      "navLabel": "Vertical Storyboard Template Contact",
+      "routeArchetype": "article_guide",
+      "indexPolicy": "noindex",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/contact/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "b32d1a00d728a09dd523174329876e4526b4867c411633297f17bbd480dbd527",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_context",
+        "follow_contextual_cta"
+      ],
+      "copyContractRef": "copy:e13a310e9c069acaeda01fb0a8104363cb881f147799b626f92ccd5e14ad28a2",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/pricing/",
+      "contentKey": "pricing",
+      "title": "Vertical Storyboard Template Pricing",
+      "description": "Compare Free, Solo and Pro for printable storyboards and repeat projects. See monthly and yearly billing before you choose.",
+      "index": false,
+      "canonical": "/https://site.example/pricing/",
+      "navLabel": "Vertical Storyboard Template Pricing",
+      "routeArchetype": "pricing",
+      "indexPolicy": "noindex",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/pricing/",
+      "coverageMode": "direct_screen",
+      "representativeScreenId": null,
+      "designIrHash": "6365961e2e075881999dfa441c364e9b0a4d22693a06231b6b3f0f1fca13f6af",
+      "requiredStates": [
+        "plans_ready",
+        "checkout_unavailable_or_removed"
+      ],
+      "requiredActions": [
+        "inspect_plan_limits",
+        "select_plan_or_contact"
+      ],
+      "copyContractRef": "copy:46ee0c2af8db700849b7a4edd222392ecb149b6341a1f46c68c64c8e0a924099",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/terms/",
+      "contentKey": "terms",
+      "title": "Vertical Storyboard Template Terms",
+      "description": "Read the terms for using the storyboard maker, adding your own material and buying a subscription.",
+      "index": false,
+      "canonical": "/https://site.example/terms/",
+      "navLabel": "Vertical Storyboard Template Terms",
+      "routeArchetype": "legal",
+      "indexPolicy": "noindex",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/terms/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "69235131e9dd60f470d4ea5e31540cde355eac5aca8064696524222ffb24e8c5",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_document",
+        "return_to_product"
+      ],
+      "copyContractRef": "copy:1a97adf484375be1d3dcc4d6ebd3a7071cc4ddc723aba826230a722f86c2349c",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/cookies/",
+      "contentKey": "cookies",
+      "title": "Vertical Storyboard Template Cookies",
+      "description": "Understand cookies and browser storage, and what to check before clearing site data.",
+      "index": false,
+      "canonical": "/https://site.example/cookies/",
+      "navLabel": "Vertical Storyboard Template Cookies",
+      "routeArchetype": "legal",
+      "indexPolicy": "noindex",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/cookies/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "3265b5a27787b2470828b08dace44a7db2f888cd1cc14bb86059e85eac65c074",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_document",
+        "return_to_product"
+      ],
+      "copyContractRef": "copy:2431d3cd81d84c57c12c16eee6345e473a8d79fcc36ab04f072b5e3c8a3df722",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/refund/",
+      "contentKey": "refund",
+      "title": "Vertical Storyboard Template Refund Policy",
+      "description": "Find out what to include in a refund request for a paid storyboard plan and how to ask about a renewal.",
+      "index": false,
+      "canonical": "/https://site.example/refund/",
+      "navLabel": "Vertical Storyboard Template Refund Policy",
+      "routeArchetype": "legal",
+      "indexPolicy": "noindex",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/refund/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "748c5863a1d0b7a619611671cc511590e68946ebff1f006ac171e7f5f497da35",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_document",
+        "return_to_product"
+      ],
+      "copyContractRef": "copy:c8ea3fd33734eec297c1367d57dfb0769c750dc28082593504d398e088a5d6d4",
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
+    }
+  ],
+  "nav": [
+    {
+      "label": "Storyboard",
+      "href": "/"
+    },
+    {
+      "label": "Pricing",
+      "href": "/pricing/"
+    }
+  ],
+  "navGroups": [],
+  "navMore": [],
+  "design": {
+    "background": "#95ebca",
+    "surface": "#ffffff",
+    "text": "#092f2b",
+    "accent": "#005548",
+    "font": "system-ui, sans-serif"
+  },
+  "visual": {
+    "sectionSequence": [],
+    "density": "comfortable",
+    "motion": "responsive",
+    "motionMotifs": [],
+    "typeScale": 1.25,
+    "headingWeight": 900,
+    "headingCase": "none",
+    "contentMeasure": 80,
+    "maxWidth": 1200,
+    "colors": {
+      "background": "#95ebca",
+      "surface": "#ffffff",
+      "text": "#092f2b",
+      "accent": "#005548",
+      "secondary": "#48756b",
+      "gradient": {
+        "angle": 180,
+        "from": "#83d9ba",
+        "to": "#68bea3"
+      },
+      "font": "'DM Sans', sans-serif",
+      "headingFont": "Figtree, sans-serif"
+    },
+    "variantDefaults": {},
+    "aestheticDirection": "",
+    "customDialect": {
+      "space": {
+        "related": 0.9,
+        "group": 1,
+        "section": 1
+      },
+      "headingTracking": "-0.04em",
+      "textureOpacity": 0
+    },
+    "firstScreenBrief": "",
+    "brandVoice": {
+      "headline": "Vertical shots, not just vertical paper",
+      "lede": "Plan each camera view and take the numbered shots and notes to your shoot as a printable PDF."
+    },
+    "signatureObject": "",
+    "subjectInventory": []
+  },
+  "composition": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "tool",
+          "variant": "并排取景窗与下方备注",
+          "capability": "board"
+        },
+        {
+          "type": "steps",
+          "source": "frame-count"
+        },
+        {
+          "type": "prose",
+          "source": "format-and-print"
+        },
+        {
+          "type": "media",
+          "source": "shot-notes-example"
+        },
+        {
+          "type": "steps",
+          "source": "shot-notes-example"
+        },
+        {
+          "type": "steps",
+          "source": "revise-the-board"
+        },
+        {
+          "type": "steps",
+          "source": "export-and-limits"
+        },
+        {
+          "type": "prose",
+          "source": "board-or-shot-list"
+        },
+        {
+          "type": "prose",
+          "source": "more-room-for-notes"
+        },
+        {
+          "type": "prose",
+          "source": "site-information"
+        },
+        {
+          "type": "actions",
+          "source": "return-to-tool"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "routeCompositions": {
+    "/pricing/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "cards",
+            "source": "plans"
+          },
+          {
+            "type": "table",
+            "source": "comparison",
+            "mobilePresentation": "cards"
+          },
+          {
+            "type": "prose",
+            "source": "operator"
+          },
+          {
+            "type": "faq"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/about/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "steps",
+            "source": "how-it-works"
+          },
+          {
+            "type": "prose",
+            "source": "check-your-file"
+          },
+          {
+            "type": "prose",
+            "source": "scope"
+          },
+          {
+            "type": "actions",
+            "source": "ownership"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/contact/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "actions",
+            "variant": "站点联系表单与发送状态"
+          },
+          {
+            "type": "prose",
+            "source": "tool-help"
+          },
+          {
+            "type": "prose",
+            "source": "account-help"
+          },
+          {
+            "type": "prose",
+            "source": "scope"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/privacy/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "prose",
+            "source": "storyboard-content"
+          },
+          {
+            "type": "prose",
+            "source": "messages"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/terms/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "prose",
+            "source": "your-material"
+          },
+          {
+            "type": "prose",
+            "source": "output-review"
+          },
+          {
+            "type": "prose",
+            "source": "subscriptions"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/cookies/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "prose",
+            "source": "site-data"
+          },
+          {
+            "type": "prose",
+            "source": "clearing-data"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/refund/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "prose",
+            "source": "request"
+          },
+          {
+            "type": "prose",
+            "source": "renewals"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "tool",
+            "variant": "并排取景窗与下方备注",
+            "capability": "board"
+          },
+          {
+            "type": "steps",
+            "source": "frame-count"
+          },
+          {
+            "type": "prose",
+            "source": "format-and-print"
+          },
+          {
+            "type": "media",
+            "source": "shot-notes-example"
+          },
+          {
+            "type": "steps",
+            "source": "shot-notes-example"
+          },
+          {
+            "type": "steps",
+            "source": "revise-the-board"
+          },
+          {
+            "type": "steps",
+            "source": "export-and-limits"
+          },
+          {
+            "type": "prose",
+            "source": "board-or-shot-list"
+          },
+          {
+            "type": "prose",
+            "source": "more-room-for-notes"
+          },
+          {
+            "type": "prose",
+            "source": "site-information"
+          },
+          {
+            "type": "actions",
+            "source": "return-to-tool"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    }
+  },
+  "capabilities": [],
+  "toolSpecs": [
+    {
+      "id": "board",
+      "title": "Vertical Storyboard Template",
+      "jtbd": "Choose 2, 3, or 6 true 9:16 frames, edit and reorder shot notes and optional images, undo or redo edits, and download a matching blank or filled PDF with note continuations for free without signing in.",
+      "inputs": [
+        {
+          "id": "frames",
+          "kind": "select",
+          "label": "Frames",
+          "required": true,
+          "options": [
+            {
+              "value": "3",
+              "label": "3"
+            },
+            {
+              "value": "2",
+              "label": "2"
+            },
+            {
+              "value": "6",
+              "label": "6"
+            }
+          ]
+        },
+        {
+          "id": "paper",
+          "kind": "select",
+          "label": "Paper",
+          "options": [
+            {
+              "value": "A4",
+              "label": "A4"
+            },
+            {
+              "value": "Letter",
+              "label": "Letter"
+            }
+          ]
+        },
+        {
+          "id": "notes",
+          "kind": "text",
+          "label": "Shot notes",
+          "multiline": true,
+          "typical": {
+            "kind": "text",
+            "profile": "One to four lines of framing and action per shot"
+          }
+        },
+        {
+          "id": "image",
+          "kind": "file",
+          "label": "Add image",
+          "required": true,
+          "typical": {
+            "kind": "photo",
+            "profile": "12 MP phone JPEG, 3–6 MB"
+          }
+        }
+      ],
+      "output": {
+        "label": "Storyboard PDF",
+        "description": "Numbered 9:16 frames [data-shot] with contained images, wrapped notes and numbered continuation pages in a locally generated PDF matching print preview."
+      },
+      "acceptance": [
+        {
+          "id": "blank",
+          "given": {
+            "frames": "6"
+          },
+          "expect": [],
+          "actions": [
+            {
+              "do": "assert-count",
+              "target": "[data-shot]",
+              "min": 6,
+              "max": 6
+            },
+            {
+              "do": "download",
+              "target": "Download blank PDF",
+              "type": "pdf"
+            }
+          ]
+        },
+        {
+          "id": "filled",
+          "given": {
+            "frames": "2",
+            "notes": "Counter height. Cup enters from the right."
+          },
+          "expect": [],
+          "actions": [
+            {
+              "do": "click",
+              "target": "Move",
+              "nth": [
+                0
+              ]
+            },
+            {
+              "do": "click",
+              "target": "Move later"
+            },
+            {
+              "do": "click",
+              "target": "Undo"
+            },
+            {
+              "do": "click",
+              "target": "Redo"
+            },
+            {
+              "do": "assert-count",
+              "target": "[data-shot='2'] img",
+              "min": 1
+            },
+            {
+              "do": "download",
+              "target": "Download filled PDF",
+              "type": "pdf"
+            }
+          ],
+          "files": {
+            "image": {
+              "name": "black.png",
+              "mimeType": "image/png",
+              "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            }
+          }
+        }
+      ],
+      "execution": "client",
+      "privacy": "in-browser",
+      "privacyNote": "Notes and images stay in this browser. PDF generation uses bundled pdf-lib."
+    }
+  ],
+  "runtimeRequirements": {
+    "requiresCapability": true,
+    "requiredCapabilityOperations": [],
+    "toolPromises": [
+      "Choose 2, 3, or 6 true 9:16 frames, edit and reorder shot notes and optional images, undo or redo edits, and download a matching blank or filled PDF with note continuations for free without signing in."
+    ],
+    "requiresAuth": true,
+    "requiresBilling": false
+  },
+  "publicSalesAllowed": false,
+  "freeFirstLaunch": {
+    "reason": "no_domain",
+    "deferred": [
+      "own_domain",
+      "google_sign_in",
+      "payment_platform"
+    ]
+  },
+  "runtimePrivacy": {
+    "analytics": "aggregate",
+    "requiresConsent": false
+  },
+  "demandSelectionHash": "6208ce5593a7ad73833e1b58a06cf163c6385736ada1dca3232bd5acc8e7fba1",
+  "assetPlan": [
+    {
+      "path": "/images/entities/frames-per-board.svg",
+      "subject": "Frames per board",
+      "purpose": "",
+      "alt": "Frames per board",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "Frames per board",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    },
+    {
+      "path": "/images/entities/uses-per-month.svg",
+      "subject": "Uses per month",
+      "purpose": "",
+      "alt": "Uses per month",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "Uses per month",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    },
+    {
+      "path": "/images/entities/saved-projects.svg",
+      "subject": "Saved projects",
+      "purpose": "",
+      "alt": "Saved projects",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "Saved projects",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    },
+    {
+      "path": "/images/entities/copies-per-month.svg",
+      "subject": "Copies per month",
+      "purpose": "",
+      "alt": "Copies per month",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "Copies per month",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    }
+  ],
+  "recipeCss": ":root{--background:#95ebca;--surface:#ffffff;--surface-alt:#def8ee;--text:#092f2b;--accent:#005548;--on-accent:#ffffff;--line:#48756b;--radius:12px}body{background:var(--background);color:var(--text);font-family:'DM Sans',sans-serif;line-height:1.55}h1,h2,h3{font-family:Figtree,sans-serif;letter-spacing:-.04em;font-weight:900}.ss-tool{background:white;border-radius:20px}.ss-primary{background:var(--accent);color:white;border-radius:8px}.ss-secondary,textarea,select,input{background:white;color:var(--text);border:2px solid var(--line);border-radius:8px}.ss-drop{background:var(--surface-alt);border:2px dashed var(--line)}:is(button,a,input,select,textarea,.ss-drop):hover,.ss-drop.drag-over{outline:2px solid var(--accent)}.ss-primary:hover{background:#003e35}button:active{transform:translateY(2px);background:#80ceaf}.ss-primary:active{background:#002d26}:focus-visible{outline:3px solid #a01840;outline-offset:3px}:disabled,[aria-disabled=true]{opacity:.53}button{transition:background-color .15s ease,transform .1s ease}@media(prefers-reduced-motion:reduce){button{transition:none}}",
+  "qualityContractVersion": "site-factory-v2.1@2.1.0",
+  "runtimeCapabilityTruth": {
+    "executableCapabilityIds": [
+      "board"
+    ],
+    "authE2E": false,
+    "billingE2E": false,
+    "backendMode": "WORKER_REQUIRED"
+  },
+  "fontLinks": [
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&display=swap",
+    "https://fonts.googleapis.com/css2?family=Figtree:wght@400;700&display=swap"
+  ],
+  "ogImage": null,
+  "brandLogo": "/brand/logo.svg",
+  "footerGroups": [
+    {
+      "title": "Storyboard",
+      "links": [
+        {
+          "label": "Maker",
+          "href": "/"
+        },
+        {
+          "label": "Pricing",
+          "href": "/pricing/"
+        }
+      ]
+    },
+    {
+      "title": "Support",
+      "links": [
+        {
+          "label": "About",
+          "href": "/about/"
+        },
+        {
+          "label": "Contact",
+          "href": "/contact/"
+        }
+      ]
+    },
+    {
+      "title": "Policies",
+      "links": [
+        {
+          "label": "Privacy",
+          "href": "/privacy/"
+        },
+        {
+          "label": "Terms",
+          "href": "/terms/"
+        },
+        {
+          "label": "Cookies",
+          "href": "/cookies/"
+        },
+        {
+          "label": "Refunds",
+          "href": "/refund/"
+        }
+      ]
+    }
+  ],
+  "footerNote": "Not affiliated with StudioBinder."
+}

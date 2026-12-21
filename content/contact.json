@@ -1,0 +1,34 @@
+{
+  "title": "Vertical Storyboard Template Contact",
+  "description": "Use the contact form for storyboard output issues, feature requests, billing questions or privacy requests.",
+  "h1": "Contact",
+  "heroText": "Write to the site owner using the form on this page.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "tool-help",
+      "title": "Problems and suggestions",
+      "body": "If the [storyboard maker](/) gives an unexpected result, send an example that shows what went wrong.",
+      "items": [
+        {
+          "title": "PDF or print issue",
+          "body": "Include your browser, frame count, paper orientation, what you expected and what you saw in the print preview. Use sample material instead of confidential footage or notes."
+        },
+        {
+          "title": "Feature request",
+          "body": "Describe what you were trying to do, such as showing a change in camera framing across two shots, and where you got stuck."
+        }
+      ]
+    },
+    {
+      "id": "account-help",
+      "title": "Billing and privacy",
+      "body": "For billing, include the order reference if you have it. For a privacy or deletion request, identify the information involved and see [how messages are handled](/privacy/)."
+    },
+    {
+      "id": "scope",
+      "title": "What support covers",
+      "body": "The owner can help with this site, not troubleshoot your printer or edit your video."
+    }
+  ]
+}

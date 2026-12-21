@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "./frame-theme.css";
+
+/* This site's stylesheet. It is the site's own file: its engineer writes the
+   look here (the :root colour, font, radius and motion values, the base
+   styles, anything else). The geometry is the platform's: app/frame.css
+   (imported first, by app/layout.tsx and components/Layout.tsx) sets the
+   page's lines, the spacing and type scale and the control sizes, and the
+   line above adds its names beside Tailwind's own (p-group, gap-related,
+   text-2, max-w-content; app/frame-theme.css lists them). The block below names Tailwind colour and
+   radius utilities after the site's CSS variables (bg-accent → var(--accent),
+   rounded-control → var(--radius-control), …); a variable the site does not
+   define paints nothing. Rename, extend or delete it as the design needs. */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-foreground: var(--text);
+  --color-muted: var(--text-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-secondary: var(--secondary);
+  --color-secondary-ink: var(--secondary-ink);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-secondary-line: var(--secondary-line);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-ok-ink: var(--ok-ink);
+  --color-warn-ink: var(--warn-ink);
+  --color-bad-ink: var(--bad-ink);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad-soft: var(--bad-soft);
+  --color-ok-line: var(--ok-line);
+  --color-warn-line: var(--warn-line);
+  --color-bad-line: var(--bad-line);
+
+  --radius-panel: var(--radius);
+  --radius-control: var(--radius-control);
+}
+body{color:#102f2b;font-family:Arial,sans-serif;background:#f6faf8}
+.skip-link:not(:focus){position:absolute;left:-200vw}
+.ss-header,.ss-footer,.ss-header-drawer{background:white}.wordmark,.tools,.history,.number,.finish{display:flex;align-items:center;gap:16px}.wordmark{font-weight:800;gap:8px}.ss-footer-columns>div{display:grid;gap:12px}.ss-footer a,.editor button:not([data-tool-run]){text-decoration:underline;text-underline-offset:4px}
+.editor{background:#ccece2;border-radius:16px}.tools,.finish{justify-content:center;flex-wrap:wrap}.frames{display:flex;justify-content:center;gap:24px;margin:18px 0}.shot{width:100%;max-width:264px;min-width:0}.number{position:relative;justify-content:space-between}.moves{position:absolute;right:0;top:100%;background:white;padding:10px;z-index:3}.photo{position:relative;margin:6px auto 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:9/16;width:min(100%,144px);background:white;border:2px dashed #005548;cursor:pointer}.photo input,.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.photo span{position:relative;background:white;text-decoration:underline}.photo input{opacity:0;cursor:pointer}.editor textarea,.editor select{background:white;border:2px solid #466b61;border-radius:6px;padding:8px}.editor select{margin-left:8px}.editor textarea{display:block;width:100%}.editor button{min-height:36px;cursor:pointer}.editor [data-tool-run],.return{background:#005548;color:white;padding:14px 32px;border-radius:8px}.proof img{max-width:100%}
+.editor fieldset{min-width:0}.editor button:not([data-tool-run]){text-decoration:underline;text-underline-offset:4px;padding:4px;color:#005548;font-weight:600}.editor button:hover:not(:disabled){background:#afead6}.editor button:active:not(:disabled){background:#77cbb0}.editor button[data-tool-run]:hover,.return:hover{background:#003930}.editor button[data-tool-run]:active,.return:active{background:#00251e}.editor select{appearance:none;padding-right:32px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%23005548' stroke-width='2' fill='none'/%3E%3C/svg%3E") right 10px center no-repeat;cursor:pointer}.photo:hover,.photo:focus-within{outline:3px solid #005548;background:#dff8ef}.photo:focus-within{outline-color:#a01840}.photo span{text-align:center}.receipt{text-align:center;margin-top:8px;animation:land .2s ease-out}.proof{margin:auto;max-width:52rem}.proof img{display:block;margin:16px auto}.editor progress{accent-color:#005548;width:100%}.editor [role=alert]{color:#8e1630}button:disabled{cursor:not-allowed}.return{display:inline-block;margin-top:20px}.frames[data-count='6']{gap:12px}.number{flex-wrap:wrap;gap:0}.moves{display:flex;flex-wrap:wrap;min-width:110px}
+@keyframes land{from{opacity:.2;transform:translateY(6px)}}@media(prefers-reduced-motion:reduce){.receipt{animation:none}}
+@media(max-width:960px){.frames[data-count='6']{justify-content:flex-start;overflow-x:auto;padding:6px;scroll-snap-type:x proximity}.frames[data-count='6'] .shot{flex:0 0 168px;scroll-snap-align:center}}
+@media(max-width:660px){.frames{justify-content:flex-start;overflow-x:auto;padding:6px;scroll-snap-type:x proximity;gap:16px;margin:8px 0}.shot,.frames[data-count='6'] .shot{flex:0 0 min(74%,198px);scroll-snap-align:center}.editor .tools,.editor .finish{gap:6px 12px}.photo{width:108px}.editor .note textarea{height:64px}.editor .tools label{font-size:15px}.editor .tools select{margin-left:4px;padding-left:6px}.editor [data-tool-run]{width:100%;padding-inline:10px}.wordmark{font-size:16px}}
+@media print{body:has(.proof) :not(:has(.proof),.proof,.proof *){display:none!important}body:has(.proof),body:has(.proof) :has(.proof),body .proof{display:block!important;padding:0!important;margin:0!important;width:100%!important;max-width:none!important;min-height:0!important;background:white!important}.proof img{width:100%;height:99.9vh;object-fit:contain;margin:0;break-after:page}.proof img:last-child{break-after:auto}}
+.inner .ss-band,.ss-section:has(form[data-shipsite-contact]){background:#d3f4e8}
+main p a,.ss-section li a{color:#00584c;text-decoration:underline;text-underline-offset:.18em}
+main p a:hover,.ss-section li a:hover{color:#002923;text-decoration-thickness:2px}
+form[data-shipsite-contact]{display:grid;gap:1.25rem;max-width:40rem;margin-inline:auto;background:white;padding:clamp(1rem,3vw,2rem);border-radius:18px}
+form[data-shipsite-contact] :is(input,textarea){background:#f8fcfb;border:2px solid #617b72;padding:.8rem;border-radius:8px;width:100%;font-size:1rem}
+form[data-shipsite-contact] textarea{min-height:9rem;resize:vertical}
+form[data-shipsite-contact] :is(input,textarea):hover{border-color:#00483a}
+form[data-shipsite-contact] :is(input,textarea):focus-visible{outline:3px solid #00785c;outline-offset:3px}
+form[data-shipsite-contact] button:disabled{background:#46685e;cursor:wait}
+[data-shipsite-status]:empty{display:none}

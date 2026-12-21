@@ -1,0 +1,53 @@
+{
+  "title": "About Vertical Storyboard Template",
+  "description": "See how Vertical Storyboard Template makes your file and what to check before sharing it with a crew.",
+  "h1": "About Vertical Storyboard Template",
+  "heroText": "Vertical Storyboard Template is for short-video makers who need to hand a camera plan to a collaborator before a shoot.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "how-it-works",
+      "title": "How the file is made",
+      "body": "The tool reads your layout, shot order, notes, and any images you add. It builds the PDF in your browser without uploading those inputs; see the [privacy details](/privacy/).",
+      "items": [
+        {
+          "title": "Shape",
+          "body": "The document draws each panel with the same proportions as the editor. The page boundary is drawn separately, so the shape of the sheet doesn’t set the shape of the shot."
+        },
+        {
+          "title": "Pagination",
+          "body": "The export wraps note text to fit the space available. Text that exceeds that space goes onto continuation pages rather than being squeezed into the panel area."
+        }
+      ]
+    },
+    {
+      "id": "check-your-file",
+      "title": "Check the exported copy",
+      "body": "Open the actual download and compare it with [your storyboard](/). Check a panel outline, then follow the longest note from its first line to its last line across any page break."
+    },
+    {
+      "id": "scope",
+      "title": "Where the tool stops",
+      "body": "It doesn’t draw illustrations, edit footage, or collect review approvals. Use it to decide what to shoot before those later jobs begin."
+    },
+    {
+      "id": "ownership",
+      "title": "Ownership and contact",
+      "body": "This is an independent site run by its owner. If a file looks wrong, [write through the contact form](/contact/) with the affected shot and what you expected to see."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "About Vertical Storyboard Template",
+    "url": "https://site.example/about/",
+    "author": {
+      "@type": "Organization",
+      "name": "Vertical Storyboard Template"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Vertical Storyboard Template"
+    }
+  }
+}
