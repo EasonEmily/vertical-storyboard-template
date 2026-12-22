@@ -1,0 +1,9 @@
+{
+  "available": [
+    "/images/entities/frames-per-board.svg",
+    "/images/entities/uses-per-month.svg",
+    "/images/entities/saved-projects.svg",
+    "/images/entities/copies-per-month.svg"
+  ],
+  "missing": []
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Vertical Storyboard Template",
+  "short_name": "Vertical Storyboard Temp",
+  "description": "Plan vertical shots in 9:16 frames, add shot notes, and download a printable storyboard PDF without signing in.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#95ebca",
+  "theme_color": "#95ebca",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}
