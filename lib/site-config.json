@@ -235,6 +235,31 @@
       "copyContractRef": "copy:c8ea3fd33734eec297c1367d57dfb0769c750dc28082593504d398e088a5d6d4",
       "verdict": "not_applicable",
       "lastModified": "2026-12-20"
+    },
+    {
+      "path": "/3-frame-vertical-storyboard-template/",
+      "contentKey": "3-frame-vertical-storyboard-template",
+      "title": "Three-Frame Vertical Transition Practice Sheet",
+      "description": "A blank three-cell vertical 9:16 practice sheet for marking transitions and matches. Empty frames, not a replacement storyboard.",
+      "index": true,
+      "canonical": "/3-frame-vertical-storyboard-template/",
+      "navLabel": "Transition practice",
+      "routeArchetype": "article_guide",
+      "indexPolicy": "index",
+      "publicExposure": true,
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/3-frame-vertical-storyboard-template/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_context",
+        "follow_contextual_cta"
+      ],
+      "verdict": "not_applicable",
+      "lastModified": "2026-12-20"
     }
   ],
   "nav": [
@@ -550,6 +575,30 @@
           {
             "type": "prose",
             "source": "renewals"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/3-frame-vertical-storyboard-template/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "prose",
+            "source": "practice-sheet-labels"
+          },
+          {
+            "type": "prose",
+            "source": "not-a-replacement-board"
           },
           {
             "type": "footer"
@@ -879,6 +928,10 @@
         {
           "label": "Maker",
           "href": "/"
+        },
+        {
+          "label": "Transition practice",
+          "href": "/3-frame-vertical-storyboard-template/"
         },
         {
           "label": "Pricing",
