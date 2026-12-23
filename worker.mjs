@@ -21,6 +21,16 @@ import {inbox} from './backend/inbox.mjs';
 // script-src is sent for that response, with a console note so the gap is
 // observable.
 const cspManifestCache = new WeakMap();
+const PRODUCTION_PLAUSIBLE_ORIGIN = "https://plausible.shipsolo.io";
+
+// Preview and production share the static manifest. Keep this site's
+// Plausible permission production-only, even when settings are unavailable.
+function cspHostsFor(manifest, env) {
+  const hosts = new Set(Array.isArray(manifest?.hosts) ? manifest.hosts : []);
+  if (env.SHIPSITE_ENVIRONMENT === "production") hosts.add(PRODUCTION_PLAUSIBLE_ORIGIN);
+  else hosts.delete(PRODUCTION_PLAUSIBLE_ORIGIN);
+  return [...hosts];
+}
 
 // The site's analytics report through its own Content-Security-Policy. A
 // feature that reaches another host (sign-in, payments, a model download)
@@ -235,7 +245,7 @@ export default {
       const routeKey = response.status === 404 ? "/404" : cspRouteKey(new URL(request.url).pathname);
       const hashes = manifest?.routes?.[routeKey];
       if (Array.isArray(hashes)) {
-        const hosts = Array.isArray(manifest.hosts) ? manifest.hosts : [];
+        const hosts = cspHostsFor(manifest, env);
         const scriptSrc = ["script-src 'self' 'wasm-unsafe-eval' blob:", ...hosts, ...hashes.map((hash) => `'${hash}'`)].join(" ");
         headers.set("Content-Security-Policy", `${headers.get("Content-Security-Policy")}; ${scriptSrc}; worker-src 'self' blob:`);
       } else if (manifest) {
@@ -245,7 +255,7 @@ export default {
     const policy = headers.get("Content-Security-Policy") ?? "";
     if (/(^|;)\s*(connect-src|script-src|default-src)\s/i.test(policy) && (headers.get("Content-Type") ?? "").toLowerCase().includes("text/html")) {
       const manifest = await loadCspManifest(env, request.url);
-      headers.set("Content-Security-Policy", withMeasurementHosts(policy, Array.isArray(manifest?.hosts) ? manifest.hosts : []));
+      headers.set("Content-Security-Policy", withMeasurementHosts(policy, cspHostsFor(manifest, env)));
     }
     const status = permanentRedirectStatus(response.status);
     return new Response(response.body, { status, statusText: status === response.status ? response.statusText : "Permanent Redirect", headers });
