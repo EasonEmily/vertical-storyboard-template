@@ -11,6 +11,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     changeFrequency: route.path === "/" ? "weekly" : "monthly",
     priority: route.path === "/" ? 1 : 0.7,
   }));
+  // This standalone page has a production canonical independent of the preview origin.
+  primary.push({
+    url: "https://verticalstoryboardtemplate.com/3-frame-vertical-storyboard-template/",
+    changeFrequency: "monthly",
+    priority: 0.7,
+  });
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>
