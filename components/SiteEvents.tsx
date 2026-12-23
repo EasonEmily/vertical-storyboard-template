@@ -16,10 +16,41 @@ import { TOOL_FRAME, toolState, toolStep, type ToolRun } from "../lib/shipsite-s
 import { installFileChecks } from "../lib/shipsite-file-check";
 import { serverFileTools } from "../lib/shipsite-measure-mode";
 
+// Static production tag ids. Do not read or write site_settings; a failed settings request must not block these.
+const analyticsTags = {
+  plausible: {
+    src: "https://plausible.shipsolo.io/js/script.js",
+    domain: "verticalstoryboardtemplate.com",
+  },
+};
+
+function loadPlausible(): void {
+  const w = window as any;
+  if (w.__shipsitePlausible || process.env.NEXT_PUBLIC_BUILD_ENV !== "production" || !mayReport()) return;
+  const src = analyticsTags.plausible.src;
+  const domain = analyticsTags.plausible.domain;
+  if (!src || !domain) return;
+  if (document.querySelector(`script[src="${src}"]`)) {
+    w.__shipsitePlausible = true;
+    return;
+  }
+  const script = document.createElement("script");
+  script.async = true;
+  script.defer = true;
+  script.setAttribute("data-domain", analyticsTags.plausible.domain);
+  script.src = analyticsTags.plausible.src;
+  (document.head || document.documentElement).appendChild(script);
+  w.__shipsitePlausible = true;
+}
+
 function watch(): void {
   const w = window as any;
   if (w.__shipsiteKit) return;
   w.__shipsiteKit = true;
+  w.addEventListener?.("shipsite:analytics-consent", (event: CustomEvent) => {
+    if (event.detail === true) loadPlausible();
+  });
+  loadPlausible();
   installFileChecks(serverFileTools);
   const retried = new Set<string>();
   function checkStyle(node: EventTarget | null, failed = false) {
@@ -130,6 +161,6 @@ function watch(): void {
 export function SiteEvents(): null {
   const path = usePathname();
   useEffect(() => { watch(); }, []);
-  useEffect(() => { pageView(); }, [path]);
+  useEffect(() => { loadPlausible(); pageView(); }, [path]);
   return null;
 }
