@@ -1,0 +1,47 @@
+{
+  "title": "Three-Frame Vertical Transition Practice Sheet",
+  "description": "A blank three-cell vertical 9:16 practice sheet for marking transitions and matches. Empty frames, not a replacement storyboard.",
+  "h1": "Three-frame vertical transition practice",
+  "heroText": "This is a practice sheet: three empty 9:16 frames with labels for the transition and the match between them. It does not replace the storyboard maker.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "practice-sheet-labels",
+      "title": "Practice-sheet labels",
+      "body": "Print or sketch these labels on a three-cell vertical sheet. Leave every frame empty so you can mark how one shot hands off to the next.",
+      "items": [
+        {
+          "title": "Frame 1 · empty 9:16",
+          "body": "A blank portrait cell, nine units wide by sixteen high. Sketch only the outgoing composition."
+        },
+        {
+          "title": "Transition mark",
+          "body": "The mark between frame 1 and frame 2. Name the cut, dissolve, or move that carries the viewer across, not a new shot list."
+        },
+        {
+          "title": "Frame 2 · empty 9:16",
+          "body": "A blank middle cell for the bridging view. Keep it empty until you mark what must line up."
+        },
+        {
+          "title": "Match mark",
+          "body": "The mark between frame 2 and frame 3 for the eyeline, action, or screen position that must agree across the cut."
+        },
+        {
+          "title": "Frame 3 · empty 9:16",
+          "body": "A blank final cell for where the match lands. Use it to check alignment, not to replace a finished board."
+        }
+      ]
+    },
+    {
+      "id": "not-a-replacement-board",
+      "title": "Not a replacement board",
+      "body": "This sheet is only for transition alignment. Shot notes, images, frame-count choices, and PDF download stay on the [storyboard maker](/)."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Three-Frame Vertical Transition Practice Sheet",
+    "description": "A blank three-cell vertical 9:16 practice sheet for marking transitions and matches."
+  }
+}
