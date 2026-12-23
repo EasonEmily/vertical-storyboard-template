@@ -1,0 +1,558 @@
+.main {
+  padding-block: var(--space-l-xl) var(--ss-section);
+  font-size: var(--step-0);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'intro example' 'sheet sheet';
+  align-items: center;
+  gap: var(--space-l-xl) var(--space-xl-2xl);
+}
+
+.layout :is(h1, h2, h3, figure, p) {
+  margin: 0;
+}
+
+.layout :is(h1, h2, h3) {
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.intro {
+  grid-area: intro;
+  min-width: 0;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-weight: 700;
+  color: var(--accent);
+  font-size: var(--step--1);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.intro h1 {
+  margin-block: var(--space-s) var(--space-m);
+  font-size: var(--step-5);
+  line-height: 1.04;
+  letter-spacing: -.045em;
+}
+
+.lead {
+  max-width: 44ch;
+  font-size: var(--step-1);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-s-m);
+  margin-block: var(--space-m-l) var(--space-2xs);
+}
+
+.actions button {
+  min-height: 52px;
+  padding-inline: var(--space-m);
+  font-weight: 700;
+}
+
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  min-height: var(--ss-control);
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .23em;
+}
+
+.actions a span {
+  font-size: 1.3em;
+}
+
+.printHint {
+  color: #23584d;
+  font-size: var(--step--1);
+}
+
+.example {
+  grid-area: example;
+  min-width: 0;
+}
+
+.exampleTitle {
+  display: none;
+}
+
+.sequence,
+.frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs-s);
+}
+
+.flight,
+.frame {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+}
+
+.flight {
+  outline: 2px solid var(--text);
+  outline-offset: -1px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.captions,
+.notes,
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-s-m);
+}
+
+.captions {
+  margin-top: var(--space-s);
+  font-size: .91em;
+  line-height: 1.45;
+}
+
+.captions p {
+  margin-top: var(--space-3xs);
+  text-wrap: pretty;
+}
+
+.cutLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: .55em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.letter {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  font-size: .9em;
+  line-height: 1;
+  color: white;
+  background: var(--text);
+  font-family: 'DM Sans', sans-serif;
+}
+
+.sheet {
+  grid-area: sheet;
+  padding: var(--space-s-l);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 5px 0 rgb(0 85 72 / 12%);
+}
+
+.sheetHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+.sheetHeading h2 {
+  font-size: var(--step-3);
+}
+
+.scene {
+  display: flex;
+  align-items: baseline;
+  gap: .6em;
+  font-weight: 700;
+  font-size: var(--step--1);
+}
+
+.scene span {
+  display: block;
+  width: 11em;
+  border-bottom: 1px solid var(--line);
+}
+
+.instructions {
+  margin-block: var(--space-xs) var(--space-m) !important;
+  max-width: 88ch;
+  text-wrap: pretty;
+}
+
+.frames {
+  padding: var(--space-s-m) 8% var(--space-m-l);
+  gap: var(--space-l-xl);
+  background: #edf8f4;
+  border-radius: var(--radius);
+}
+
+.shot {
+  min-width: 0;
+  width: min(100%, 14rem);
+  justify-self: center;
+}
+
+.shot figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .3em;
+  margin-bottom: var(--space-2xs);
+  font-weight: 700;
+}
+
+.shot figcaption span {
+  font-size: .8em;
+  font-weight: 400;
+  color: #3e655c;
+}
+
+.thirds {
+  stroke: #aec4be;
+}
+
+.ticks {
+  stroke: #61877d;
+}
+
+.notes {
+  gap: var(--space-l-xl);
+  margin-top: var(--space-m-l);
+}
+
+.record h3 {
+  font-size: var(--step-1);
+  margin-bottom: var(--space-s);
+}
+
+.field {
+  min-height: 3.8em;
+  font-size: var(--step--1);
+  font-weight: 700;
+  border-bottom: 1px solid var(--line);
+}
+
+@media screen and (max-width: 57rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'intro' 'example' 'sheet';
+    row-gap: var(--space-l);
+  }
+
+  .intro,
+  .example {
+    width: min(100%, 36rem);
+    justify-self: center;
+  }
+
+  .intro h1 {
+    margin-block: var(--space-xs) var(--space-s);
+    font-size: clamp(1.875rem, 8.8vw, 3.25rem);
+  }
+
+  .lead {
+    font-size: var(--step-0);
+  }
+
+  .frames {
+    padding-inline: var(--space-s);
+    gap: var(--space-s);
+  }
+
+  .notes {
+    gap: var(--space-m);
+  }
+}
+
+@media screen and (max-width: 40rem) {
+  .main {
+    padding-top: var(--space-m);
+  }
+
+  .actions {
+    margin-top: var(--space-s);
+    column-gap: var(--space-s);
+    font-size: .9375rem;
+  }
+
+  .actions button {
+    min-height: 48px;
+    padding-inline: var(--space-s);
+  }
+
+  .sequence {
+    gap: var(--space-2xs);
+  }
+
+  .flight {
+    border-radius: 7px;
+  }
+
+  .captions,
+  .notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .captions {
+    font-size: 1rem;
+    gap: var(--space-s);
+  }
+
+  .sheet {
+    border-radius: 14px;
+  }
+
+  .sheetHeading h2 {
+    font-size: var(--step-2);
+  }
+
+  .scene {
+    width: 100%;
+  }
+
+  .scene span {
+    flex: 1;
+    width: auto;
+  }
+
+  .frames {
+    padding: var(--space-xs) var(--space-2xs);
+    gap: var(--space-2xs);
+  }
+
+  .shot figcaption {
+    justify-content: center;
+    font-size: .875rem;
+  }
+
+  .shot figcaption span {
+    display: none;
+  }
+
+  .fields {
+    gap: var(--space-xs);
+  }
+
+  .field {
+    min-height: 4.5em;
+  }
+}
+
+/* Named paper keeps the landscape preference local to this document. */
+@page storyboard {
+  size: landscape;
+  margin: 10mm;
+}
+
+@media print {
+  .document {
+    page: storyboard;
+  }
+
+  .document body {
+    margin: 0;
+    padding: 0;
+    background: white;
+    color: #111;
+    font: 10pt/1.25 Arial, sans-serif;
+  }
+
+  .document [data-chrome],
+  .document :global(.skip-link),
+  .actions,
+  .printHint,
+  .lead,
+  .landscape,
+  .sheetHeading h2 {
+    display: none;
+  }
+
+  .main {
+    display: block;
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  /* The smaller common print area is 259.4 mm wide by 190 mm high. */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 61mm;
+    grid-template-areas: 'intro intro' 'drawing example' 'notes notes';
+    align-items: start;
+    gap: 4mm 6mm;
+    width: 100%;
+    max-width: 266mm;
+    margin-inline: auto;
+    break-inside: avoid;
+  }
+
+  .layout :is(h1, h2, h3) {
+    font-family: Arial, sans-serif;
+    font-weight: 700;
+    letter-spacing: -.02em;
+  }
+
+  .intro {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-direction: row-reverse;
+    padding-bottom: 2mm;
+    border-bottom: .35mm solid #222;
+  }
+
+  .intro h1 {
+    margin: 0;
+    font-size: 17pt;
+  }
+
+  .kicker {
+    color: #111;
+    font-size: 9pt;
+    gap: 2mm;
+  }
+
+  .kicker svg {
+    width: 5mm;
+    height: 5mm;
+  }
+
+  .sheet {
+    display: contents;
+  }
+
+  .drawing {
+    grid-area: drawing;
+  }
+
+  .sheetHeading {
+    display: none;
+  }
+
+  .instructions {
+    margin: 0 0 3mm !important;
+    max-width: none;
+    font-size: 10pt;
+    line-height: 1.25;
+    text-wrap: wrap;
+  }
+
+  .frames {
+    padding: 0;
+    gap: 4mm;
+    background: none;
+  }
+
+  .shot {
+    width: min(100%, 60.75mm);
+  }
+
+  .shot figcaption {
+    margin-bottom: 1.5mm;
+    font-size: 10pt;
+  }
+
+  .shot figcaption span {
+    font-size: 9pt;
+    color: #333;
+  }
+
+  .frame {
+    color: #111;
+  }
+
+  .thirds {
+    stroke: #aaa;
+    stroke-width: .25mm;
+  }
+
+  .ticks {
+    stroke: #666;
+  }
+
+  .example {
+    border-left: .25mm solid #888;
+    padding-left: 4mm;
+  }
+
+  .exampleTitle {
+    display: block;
+    margin-bottom: 3mm;
+    font-weight: 700;
+    font-size: 11pt;
+  }
+
+  .sequence {
+    gap: 1.5mm;
+  }
+
+  .flight {
+    outline: .3mm solid #222;
+    outline-offset: -.15mm;
+    border-radius: 0;
+  }
+
+  .captions {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 4mm;
+    gap: 4mm;
+    font-size: 9.5pt;
+    line-height: 1.3;
+  }
+
+  .captions p {
+    margin-top: 1.5mm;
+  }
+
+  .letter {
+    font-family: Arial, sans-serif;
+    background: white;
+    color: #111;
+    border: .3mm solid #111;
+  }
+
+  .notes {
+    grid-area: notes;
+    gap: 9mm;
+    margin: 0;
+  }
+
+  .record {
+    border-top: .35mm solid #222;
+    padding-top: 2mm;
+    break-inside: avoid;
+  }
+
+  .record h3 {
+    margin-bottom: 1mm;
+    font-size: 11pt;
+  }
+
+  .fields {
+    gap: 2mm 5mm;
+  }
+
+  .field {
+    min-height: 12mm;
+    border-color: #555;
+    font-size: 9pt;
+  }
+}
