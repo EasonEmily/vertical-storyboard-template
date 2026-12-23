@@ -29,6 +29,7 @@ export const SANCTIONED_SCRIPT_URL_PREFIXES = Object.freeze([
   "https://www.googletagmanager.com/gtm.js",
   "https://www.clarity.ms/tag/",
   "https://plausible.io/js/script.js",
+  "https://plausible.shipsolo.io/js/script.js",
   "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
 ]);
 
@@ -53,6 +54,7 @@ export const CSP_EXTRA_SCRIPT_HOSTS = Object.freeze([
   "https://*.clarity.ms",
   // Cloudflare Web Analytics' beacon (the owner's analyticsTags.cloudflare).
   "https://static.cloudflareinsights.com",
+  "https://plausible.shipsolo.io",
 ]);
 
 /**
