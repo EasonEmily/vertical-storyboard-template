@@ -1,8 +1,43 @@
 'use client';
+import { useEffect } from 'react';
 import { Header, Footer } from '@/components/Layout';
+import { mayReport } from '@/lib/shipsite-events';
+import measurementMode from '@/lib/shipsite-measure-mode';
 import {usePathname} from 'next/navigation';
 import { uiStringsFor } from '@/lib/ui-strings';
 import type { NativeRouteProps } from '../native/registry';
+
+const analyticsTags = {
+  plausible: {
+    src: 'https://plausible.shipsolo.io/js/script.js',
+    domain: 'verticalstoryboardtemplate.com',
+  },
+} as const;
+
+// Keep the public loader outside the measurement kit, which is regenerated on build.
+export function ProductionAnalytics() {
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_BUILD_ENV !== 'production' ||
+        window.location.hostname !== analyticsTags.plausible.domain) return;
+
+    function loadPlausible() {
+      if (!mayReport() || document.querySelector(`script[src="${analyticsTags.plausible.src}"]`)) return;
+      const script = document.createElement("script");
+      script.defer = true;
+      script.src = analyticsTags.plausible.src;
+      script.setAttribute('data-domain', analyticsTags.plausible.domain);
+      document.head.appendChild(script);
+    }
+
+    loadPlausible();
+    if (measurementMode !== 'session') return;
+    // The kit updates consent before this listener rechecks mayReport().
+    window.addEventListener('shipsite:analytics-consent', loadPlausible);
+    return () => window.removeEventListener('shipsite:analytics-consent', loadPlausible);
+  }, []);
+  return null;
+}
+
 export function SiteHeader({config,currentPath}:Pick<NativeRouteProps,'config'> & {route?:NativeRouteProps['route']; currentPath?: string}){
  const path=usePathname() || currentPath || '/';
  const ui=uiStringsFor(config.language);
