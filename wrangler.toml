@@ -65,8 +65,10 @@ SHIPSITE_ENVIRONMENT = "production"
 binding = "DB"
 database_name = "vertical-storyboard-template-preview"
 database_id = "8317906f-9f38-4f3b-8c56-526379c43083"
+migrations_dir = "migrations"
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "vertical-storyboard-template-production"
 database_id = "991eabaf-0bcc-4aa3-83be-ca4daa7ed01d"
+migrations_dir = "migrations"
