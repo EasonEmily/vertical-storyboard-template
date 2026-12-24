@@ -1,0 +1,39 @@
+{
+  "title": "2 frame vertical storyboard template",
+  "description": "A printable 2 frame vertical storyboard template with two 9:16 frames, note fields, and A4 or US Letter PDF download. No account required.",
+  "h1": "2 frame vertical storyboard template",
+  "heroText": "This 2 frame vertical storyboard template is a printable two-cell 9:16 vertical shot-pair worksheet. Fill the note fields, then download an A4 or US Letter PDF without registration.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "shot-pair-sheet",
+      "title": "Two-cell shot pair",
+      "body": "The sheet is two 9:16 frames, nine units wide by sixteen high, stacked for a continuous vertical pair. It is printable to A4 and US Letter, and usable without registration.",
+      "items": [
+        {
+          "title": "Frame 1 · empty 9:16",
+          "body": "A blank portrait cell for the first shot. Sketch the starting view, then use the note field for framing, action, and what must still be visible at the cut."
+        },
+        {
+          "title": "Frame 2 · empty 9:16",
+          "body": "A blank second cell for where the pair lands. Write the match, eyeline, or result in its note field so the two shots read as one continuous move."
+        },
+        {
+          "title": "A4 or US Letter PDF",
+          "body": "Download the worksheet as an A4 or US Letter PDF with the note fields included. No account and no sign-in: you can fill the remarks and download without registration."
+        }
+      ]
+    },
+    {
+      "id": "related-sheets",
+      "title": "Related sheets",
+      "body": "Return to the [storyboard maker](/) to plan and download a board, or open the [three-frame transition practice sheet](/3-frame-vertical-storyboard-template/) when the pair needs a third empty 9:16 cell."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "2 frame vertical storyboard template",
+    "description": "A printable two-cell 9:16 vertical shot-pair worksheet with note fields and A4 or US Letter PDF download, usable without registration."
+  }
+}
