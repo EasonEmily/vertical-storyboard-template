@@ -80,6 +80,27 @@ export function automated(nav: any = win()?.navigator): boolean {
   }
 }
 
+/** x-shipsite-probe: 1, x-shipsite-qa-visit, or browser automation. Not a visitor id. */
+export function shipsiteProbe(nav: any = win()?.navigator): boolean {
+  if (automated(nav)) return true;
+  try {
+    const w = win();
+    const doc = w?.document;
+    const root = doc?.documentElement;
+    if (root?.getAttribute?.("data-shipsite-probe") === "1" || root?.hasAttribute?.("data-shipsite-qa-visit")) return true;
+    const probeMeta = doc?.querySelector?.('meta[name="x-shipsite-probe"]');
+    const qaMeta = doc?.querySelector?.('meta[name="x-shipsite-qa-visit"]');
+    if (qaMeta || /^(1|true)$/i.test(String(probeMeta?.getAttribute?.("content") ?? "").trim())) return true;
+    const cookie = String(doc?.cookie ?? "");
+    if (/(?:^|; )x-shipsite-probe=1(?:;|$)/.test(cookie)) return true;
+    if (/(?:^|; )x-shipsite-qa-visit=/.test(cookie)) return true;
+    if (w?.__shipsiteProbe === 1 || w?.__shipsiteProbe === true) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 /** Anonymous counts and linking a visit to an order have separate permissions. */
 export function mayReport(): boolean {
   if (measurementMode === "none" || privacySignal()) return false;
@@ -178,7 +199,27 @@ function watchOwnReports(): void {
     if (typeof beacon === "function") nav.sendBeacon = (...args: any[]) => { const ok = beacon.apply(nav, args); if (ok) noteOwnReport(args[0], args[1]); return ok; };
   } catch { /* the page keeps its own fetch */ }
 }
+
+/** Back/forward from the back-forward cache does not re-run the route effect. One page_view, never a new entrance. */
+function watchRestoredNavigation(): void {
+  const w = win();
+  if (!w || w.__shipsiteRestoredViews) return;
+  w.__shipsiteRestoredViews = true;
+  w.addEventListener("pageshow", (event: PageTransitionEvent) => {
+    if (!event?.persisted) return;
+    w.__shipsiteFromCache = true;
+    w.__shipsitePageViews = (w.__shipsitePageViews || 0) + 1;
+    if (measurementMode === "session" && !mayReport()) return;
+    const path = w.location?.pathname || "/";
+    for (const key of last.keys()) {
+      const parts = key.split("|");
+      if (parts[2] === "page_view" && parts[3] === path) last.delete(key);
+    }
+    track("page_view", {}, { kit: true, path });
+  });
+}
 watchOwnReports();
+watchRestoredNavigation();
 
 /** Report one event: the in-page record, every analytics platform the page loads (production), and the site's own record. */
 export function track(name: string, props: Readonly<Record<string, unknown>> = {}, options: { kit?: boolean; path?: string } = {}): void {
@@ -204,7 +245,7 @@ export function track(name: string, props: Readonly<Record<string, unknown>> = {
   } else if (/^(?:task_|cta_click$|paywall_shown$|price_view$|export$)/.test(name) && !body.attempt_id) body.attempt_id = attemptId();
   // Mirror the platform exclusion contract. Never forward QA run ids.
   const marked = (v: unknown) => v === 1 || v === true || (typeof v === "string" && /^(1|true)$/i.test(v.trim()));
-  if (automated() || [body.self_test, body.own_or_test, body.ownOrTest, body.is_test, body.qa_probe].some(marked)
+  if (shipsiteProbe() || [body.self_test, body.own_or_test, body.ownOrTest, body.is_test, body.qa_probe].some(marked)
     || marked(body.probe) || marked(body.synthetic) || marked(body.test)
     || body.livemode === false || body.livemode === 0 || /^(false|0)$/i.test(String(body.livemode).trim())
     || /^(test|sandbox)$/i.test(String(body.mode).trim()) || /^(probe|smoke|deploy_probe)_/i.test(name)
@@ -301,7 +342,7 @@ export function pageView(): void {
   const navigation = w.performance?.getEntriesByType?.("navigation")?.[0] as { type?: string } | undefined;
   const first = !(w.__shipsitePageViews > 0);
   w.__shipsitePageViews = (w.__shipsitePageViews || 0) + 1;
-  if (first && host !== w.location.hostname && navigation?.type !== "reload" && navigation?.type !== "back_forward") {
+  if (first && !w.__shipsiteFromCache && host !== w.location.hostname && navigation?.type !== "reload" && navigation?.type !== "back_forward") {
     props.entrance = true;
     if (host) props.referrer = host;
     const query = new URLSearchParams(w.location.search);
@@ -313,10 +354,10 @@ export function pageView(): void {
       props[key] = tag.toLowerCase();
     }
   }
-  // Record the entrance before the visitor can open checkout, even if
-  // navigation happens during the usual own-helper detection delay.
-  if (measurementMode === "session") track("page_view", props, { kit: true });
-  else trackSeen("page_view", props);
+  // Send at the moment the view happens. Waiting for another helper can drop
+  // the entrance, and a navigation during that wait never becomes a visit.
+  // Header, Footer and ToolFrame each call this; track() keeps one post.
+  track("page_view", props, { kit: true, path: w.location.pathname || "/" });
   // A return parameter is only a browser observation. Never accept a paid
   // status or a payment identifier here. Don't replay it on refresh.
   if (first && navigation?.type !== "reload" && navigation?.type !== "back_forward") {
