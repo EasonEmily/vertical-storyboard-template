@@ -10,7 +10,11 @@ export async function generateStaticParams() {
   // Primary inner pages plus every locale page. The locale homepage is an
   // inner path here ("/es/" -> ["es"]), so it is never filtered out.
   const primary = siteConfig.routes
-    .filter((r) => normalizeRoutePath(r.path) !== "/")
+    .filter((r) => {
+      const path = normalizeRoutePath(r.path);
+      // Dedicated static page owns this route; do not double-export it here.
+      return path !== "/" && path !== "/3-frame-vertical-storyboard-template";
+    })
     .map((r) => ({ path: r.path.split("/").filter(Boolean) }));
   const locales = (siteConfig.locales ?? []).flatMap((locale) =>
     locale.routes.map((r) => ({ path: localePublicPath(locale.code, r.path).split("/").filter(Boolean) })));
@@ -37,7 +41,9 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function CatchAllPage({ params }: { params: Promise<Params> }) {
   const { path } = await params;
-  const resolved = resolveRoute("/" + (path?.join("/") ?? ""));
+  const pathname = "/" + (path?.join("/") ?? "");
+  if (normalizeRoutePath(pathname) === "/3-frame-vertical-storyboard-template") return notFound();
+  const resolved = resolveRoute(pathname);
   if (!resolved) return notFound();
   const content = await loadPageContent(resolved.route.contentKey, resolved.route);
   return <PageRenderer route={resolved.route} content={content} config={siteConfig} locale={resolved.locale ?? undefined} />;
