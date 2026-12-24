@@ -20,6 +20,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const twoFramePath = "/2-frame-vertical-storyboard-template/";
+  if (!primary.some((item) => item.url === absoluteSiteUrl(twoFramePath))) {
+    primary.push({
+      url: absoluteSiteUrl(twoFramePath),
+      lastModified: "2026-12-20",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>
