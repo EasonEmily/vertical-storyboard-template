@@ -200,6 +200,278 @@ async function retainedStyle(request, response, env, ctx) {
   return response;
 }
 
+const SERVER_EVENT_NAMES = new Set(["purchase", "refund", "paid_task", "checkout_started", "checkout_completed", "checkout_expired", "payment_failed"]);
+const EVENT_ALIASES = {
+  tool_start: "task_start", tool_run: "task_start", result: "task_complete", tool_result: "task_complete",
+  result_produced: "task_complete", checkout: "cta_click", checkout_click: "cta_click", buy_click: "cta_click",
+  upgrade_click: "cta_click", upgrade_clicked: "cta_click", download: "export", task_failure: "task_error",
+  checkout_start: "checkout_started", limit_reached: "paywall_shown", upgrade_prompt_shown: "paywall_shown",
+};
+const EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
+const SITE_VERSION = /^ver_[a-zA-Z0-9_.-]{1,124}$/;
+const UTM_LABEL = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+const UTM_PLACEMENT = /^bl_[0-9a-f]{8}-[0-9a-f]{3}$/;
+const SHORT_TAG = /^[a-z0-9][a-z0-9._-]{0,39}$/;
+const MOMENTS = new Set(["wait", "limit", "result", "export", "return", "page"]);
+const PLANNED_NUMBERS = new Set(["ms", "dur_s", "kbps", "megapixels", "tempo_gap_pct", "key_dist_st"]);
+const DROP_KEYS = new Set(["sid", "email", "ip", "user", "userid", "user_id", "visitor", "visitor_id", "cookie", "token", "password", "secret", "query", "url", "href", "search", "gclid", "fbclid", "msclkid", "ttclid", "order_id", "task_id", "debit_id", "provider", "amount", "amount_usd", "attempt_id", "ref", "sfr", "landing", "test_run_id", "testrunid"]);
+// lib/site-config.json runtimePrivacy.analytics is aggregate and requiresConsent is false.
+// Resolved the same way as lib/shipsite-measure-mode.js.
+const RUNTIME_PRIVACY = { analytics: "aggregate", requiresConsent: false };
+const eventHits = new Map();
+
+function measurementMode() {
+  const policy = RUNTIME_PRIVACY;
+  if (policy.analytics === "none") return "none";
+  if (policy.analytics === "session" && policy.requiresConsent === true) return "session";
+  return "aggregate";
+}
+
+function jsonResponse(status, body) {
+  return new Response(body == null ? null : JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  });
+}
+
+function noStore() {
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+
+function headerIs1(request, name) {
+  const value = (request.headers.get(name) || "").trim().toLowerCase();
+  return value === "1" || value === "true";
+}
+
+function privacyOptOut(request) {
+  const dnt = (request.headers.get("dnt") || request.headers.get("x-do-not-track") || "").trim().toLowerCase();
+  return dnt === "1" || dnt === "yes" || headerIs1(request, "sec-gpc");
+}
+
+function canonicalEventName(name) {
+  return Object.prototype.hasOwnProperty.call(EVENT_ALIASES, name) ? EVENT_ALIASES[name] : name;
+}
+
+function marked(value) {
+  return value === 1 || value === true || (typeof value === "string" && (value.trim() === "1" || value.trim().toLowerCase() === "true"));
+}
+
+function automationName(name) {
+  return name.startsWith("probe_") || name.startsWith("smoke_") || name.startsWith("deploy_probe_");
+}
+
+function clientAutomation(props, name) {
+  if (automationName(name)) return true;
+  if (!props || typeof props !== "object") return false;
+  if ([props.probe, props.webdriver, props.automated, props.synthetic, props.self_test, props.own_or_test, props.ownOrTest, props.is_test, props.qa_probe, props.test].some(marked)) return true;
+  if (props.livemode === false || props.livemode === 0) return true;
+  if (typeof props.livemode === "string" && (props.livemode.trim() === "0" || props.livemode.trim().toLowerCase() === "false")) return true;
+  if (typeof props.mode === "string" && (props.mode.trim().toLowerCase() === "test" || props.mode.trim().toLowerCase() === "sandbox")) return true;
+  return [props.test_run_id, props.testRunId].some((value) => typeof value === "string" && value.trim());
+}
+
+function isQueryOrUrl(value) {
+  return typeof value === "string" && (value.includes("://") || value.includes("?") || value.includes("&") || value.includes("=") || value.includes("@") || value.includes("#") || value.trim().startsWith("//"));
+}
+
+function ownHost(request) {
+  try { return new URL(request.url).hostname.toLowerCase(); } catch { return ""; }
+}
+
+function hostFrom(value) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 300) return "";
+  for (let i = 0; i < trimmed.length; i += 1) if (trimmed.charCodeAt(i) <= 32) return "";
+  let host = trimmed;
+  if (trimmed.includes("://") || trimmed.startsWith("//") || trimmed.includes("/") || trimmed.includes("?") || trimmed.includes("#") || trimmed.includes(String.fromCharCode(92))) {
+    try {
+      host = new URL(trimmed.includes("://") || trimmed.startsWith("//") ? trimmed : `https://${trimmed}`).hostname;
+    } catch { return ""; }
+  }
+  host = host.toLowerCase();
+  if (host.endsWith(".")) host = host.slice(0, -1);
+  if (!host || host.length > 253 || host.includes(":") || host.split(".").length < 2) return "";
+  if (!/[a-z]/.test(host) || !/^[a-z0-9.-]+$/.test(host)) return "";
+  if (host.split(".").some((label) => !label || label.length > 63 || label.startsWith("-") || label.endsWith("-"))) return "";
+  if (/^[0-9.]+$/.test(host)) return "";
+  return host;
+}
+
+function cleanUtm(value) {
+  if (typeof value !== "string" || isQueryOrUrl(value)) return "";
+  const tag = value.trim().toLowerCase();
+  return UTM_LABEL.test(tag) ? tag : "";
+}
+
+function cleanPlacement(value) {
+  if (typeof value !== "string" || isQueryOrUrl(value)) return "";
+  const tag = value.trim().toLowerCase();
+  return UTM_PLACEMENT.test(tag) ? tag : "";
+}
+
+function cleanPath(value) {
+  if (typeof value !== "string") return null;
+  let raw = value.trim();
+  if (!raw || raw.length > 500) return null;
+  if (raw.includes("://") || raw.startsWith("//")) {
+    try { raw = new URL(raw).pathname || "/"; } catch { return null; }
+  }
+  const hash = raw.indexOf("#");
+  if (hash >= 0) raw = raw.slice(0, hash);
+  const query = raw.indexOf("?");
+  if (query >= 0) raw = raw.slice(0, query);
+  const slash = String.fromCharCode(92);
+  if (!raw.startsWith("/") || raw.length > 256 || raw.includes(slash) || raw.includes("..") || raw.includes("//")) return null;
+  let path = raw;
+  try { path = decodeURIComponent(raw); } catch { return null; }
+  if (!path.startsWith("/") || path.length > 256 || path.includes("..") || path.includes(slash) || path.includes("?") || path.includes("//") || path.includes("#")) return null;
+  if (path === "/") return path;
+  const body = path.endsWith("/") ? path.slice(1, -1) : path.slice(1);
+  if (!body) return null;
+  for (const label of body.split("/")) {
+    if (!label) return null;
+    for (const ch of label) {
+      const ok = (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || (ch >= "0" && ch <= "9") || ch === "." || ch === "_" || ch === "~" || ch === "-";
+      if (!ok) return null;
+    }
+  }
+  return path;
+}
+
+function claimedEntrance(value) {
+  return value === true || value === 1 || value === "1" || value === "true";
+}
+
+function sanitizeProps(raw, { name, request, probe, mode }) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const stored = {};
+  if (typeof src.site_version_id === "string" && SITE_VERSION.test(src.site_version_id)) stored.site_version_id = src.site_version_id;
+  if (probe) stored.probe = 1;
+  const referrerMissing = src.referrer == null || (typeof src.referrer === "string" && src.referrer.trim() === "");
+  const referrer = hostFrom(src.referrer);
+  const internal = Boolean(referrer) && referrer === ownHost(request);
+  const entrance = name === "page_view" && claimedEntrance(src.entrance) && !internal && (referrerMissing || Boolean(referrer));
+  if (entrance) {
+    stored.entrance = true;
+    if (referrer && !internal) stored.referrer = referrer;
+    const source = cleanUtm(src.utm_source);
+    if (source) {
+      stored.utm_source = source;
+      const medium = cleanUtm(src.utm_medium);
+      const campaign = cleanUtm(src.utm_campaign);
+      const content = cleanPlacement(src.utm_content);
+      if (medium) stored.utm_medium = medium;
+      if (campaign) stored.utm_campaign = campaign;
+      if (content) stored.utm_content = content;
+    }
+  }
+  let extraNumbers = 0;
+  for (const [key, value] of Object.entries(src)) {
+    if (!/^[a-z][a-z0-9_]{0,31}$/.test(key)) continue;
+    if (key === "probe" || key === "entrance" || key === "referrer" || key.startsWith("utm_") || key === "site_version_id") continue;
+    if (DROP_KEYS.has(key) || key.endsWith("clid") || key.includes("email") || key.includes("token") || key.includes("password")) continue;
+    if (typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 1e12) {
+      if (PLANNED_NUMBERS.has(key)) stored[key] = value;
+      else if (extraNumbers < 4) { stored[key] = value; extraNumbers += 1; }
+      continue;
+    }
+    if (typeof value === "boolean") {
+      if (key === "retry" || key === "sample" || key === "demo" || (mode === "session" && key === "returning")) stored[key] = value;
+      continue;
+    }
+    if (typeof value !== "string" || isQueryOrUrl(value)) continue;
+    if (key === "moment") {
+      const moment = value.trim().toLowerCase();
+      if (MOMENTS.has(moment)) stored.moment = moment;
+      continue;
+    }
+    if (key === "fmt" && /^[a-z0-9+]{1,40}$/i.test(value)) { stored.fmt = value.toLowerCase(); continue; }
+    if (key === "reason" || key === "outcome" || key === "next" || key === "lane" || key === "use" || key === "where" || key === "source" || key === "offer_id" || key === "variant" || key === "plan_id" || key === "plan" || key === "state") {
+      const tag = value.trim().toLowerCase();
+      if (SHORT_TAG.test(tag)) stored[key] = tag;
+    }
+  }
+  if (mode === "session") {
+    if (typeof src.attempt_id === "string" && /^[0-9a-f]{16}$/.test(src.attempt_id)) stored.attempt_id = src.attempt_id;
+    if (typeof src.ref === "string" && /^[0-9a-f]{16}$/.test(src.ref)) stored.ref = src.ref;
+    const landing = cleanPath(typeof src.landing === "string" ? src.landing : "");
+    if (landing) stored.landing = landing;
+  }
+  return stored;
+}
+
+function rateLimited(request) {
+  const qa = (request.headers.get("x-shipsite-qa-visit") || "").trim().slice(0, 80);
+  const key = qa ? `qa:${qa}` : `ip:${request.headers.get("cf-connecting-ip") || "local"}`;
+  const now = Date.now();
+  const windowMs = 60_000;
+  let bucket = eventHits.get(key);
+  if (!bucket || now - bucket.start >= windowMs) {
+    bucket = { start: now, n: 0 };
+    eventHits.set(key, bucket);
+  }
+  bucket.n += 1;
+  if (eventHits.size > 4000) {
+    for (const [id, item] of eventHits) if (now - item.start >= windowMs) eventHits.delete(id);
+  }
+  return bucket.n > 300;
+}
+
+function eventId() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return `evt_${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
+// First-party events stay in the Worker. The beacon Referer is same-origin, so entrance uses the payload referrer only.
+async function siteEvents(request, env) {
+  if (request.method === "OPTIONS") return noStore();
+  if (request.method !== "POST") return jsonResponse(405, { ok: false });
+  let body;
+  try {
+    const declared = Number(request.headers.get("content-length") || 0);
+    if (Number.isFinite(declared) && declared > 8192) return jsonResponse(400, { ok: false });
+    let text = (await request.text()).trim();
+    if (text.charCodeAt(0) === 65279) text = text.slice(1).trim();
+    if (!text || text.length > 8192) return jsonResponse(400, { ok: false });
+    body = JSON.parse(text);
+  } catch {
+    return jsonResponse(400, { ok: false });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return jsonResponse(400, { ok: false });
+  const rawName = typeof body.name === "string" ? body.name : "";
+  if (!EVENT_NAME.test(rawName)) return jsonResponse(400, { ok: false });
+  const name = canonicalEventName(rawName);
+  if (!EVENT_NAME.test(name) || SERVER_EVENT_NAMES.has(rawName) || SERVER_EVENT_NAMES.has(name)) return jsonResponse(400, { ok: false });
+  const path = cleanPath(body.path);
+  if (!path) return jsonResponse(400, { ok: false });
+  let props = body.props;
+  if (typeof props === "string") {
+    try { props = JSON.parse(props); } catch { return jsonResponse(400, { ok: false }); }
+  }
+  if (props == null) props = {};
+  if (typeof props !== "object" || Array.isArray(props)) return jsonResponse(400, { ok: false });
+  const mode = measurementMode();
+  if (mode === "none" || privacyOptOut(request)) return noStore();
+  let sid = "";
+  if (mode === "session") {
+    if (typeof body.sid !== "string" || !/^[0-9a-f]{16}$/.test(body.sid)) return noStore();
+    sid = body.sid;
+  }
+  const probe = headerIs1(request, "x-shipsite-probe") || clientAutomation(props, name) || Boolean((request.headers.get("x-shipsite-qa-visit") || "").trim());
+  const stored = sanitizeProps(props, { name, request, probe, mode });
+  if (rateLimited(request)) return jsonResponse(429, { ok: false });
+  if (!env?.DB?.prepare) return jsonResponse(503, { ok: false });
+  try {
+    const result = await env.DB.prepare("INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)").bind(eventId(), name, path, JSON.stringify(stored), new Date().toISOString(), sid).run();
+    if (result && result.success === false) return jsonResponse(503, { ok: false });
+  } catch {
+    return jsonResponse(503, { ok: false });
+  }
+  return jsonResponse(200, { ok: true });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const secureUrl = httpsRedirectFor(request.url);
@@ -207,6 +479,7 @@ export default {
     const canonical = publicHostRedirect(request, env);
     if (canonical) return Response.redirect(canonical, 308);
     const url=new URL(request.url);
+    if(url.pathname==="/api/_site/events"||url.pathname==="/api/_site/events/") return siteEvents(request,env);
     if(url.pathname.startsWith('/api/')) return inbox(request,env);
     const response = await retainedStyle(request, await env.ASSETS.fetch(request), env, ctx);
     const headers = new Headers(response.headers);
