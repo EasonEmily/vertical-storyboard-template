@@ -163,6 +163,9 @@ export default function PracticePage() {
             <p className={styles.lead}>
               This 3 frame vertical storyboard template is a cut-alignment practice sheet. Sketch one continuous action in three empty 9:16 frames, then write how the subject crosses cut 1→2 and cut 2→3. It is not the blank PDF maker on the home page, and it is not that page’s café pour sample.
             </p>
+            <p>
+              For a two-cell 9:16 shot pair, open the <a className={styles.editorLink} href="/2-frame-vertical-storyboard-template/">2 frame vertical storyboard template</a>.
+            </p>
             <section aria-labelledby="match-heading">
               <h2 id="match-heading">How both cuts stay matched</h2>
               <figure className={styles.figure}>
@@ -188,6 +191,7 @@ export default function PracticePage() {
                 <PrintButton />
                 {/* Home editor anchor is ToolFrame id="board" in components/native/Board.tsx. */}
                 <a className={styles.editorLink} href="/#board">Open the storyboard editor</a>
+                <a className={styles.editorLink} href="/2-frame-vertical-storyboard-template/">2 frame vertical storyboard template</a>
                 <p className={styles.hint}>Print landscape on A4 or US Letter. Navigation and this button stay off the paper.</p>
                 <noscript>
                   <p className={styles.hint}>If the button is unavailable, use your browser’s print command and choose landscape A4 or US Letter.</p>
