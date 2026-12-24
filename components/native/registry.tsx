@@ -13,6 +13,7 @@ import Privacy from "./Privacy";
 import Refund from "./Refund";
 import Terms from "./Terms";
 import ThreeFrameTransition from "./ThreeFrameTransition";
+import TwoFrameTemplate from "../../app/2-frame-vertical-storyboard-template/NativePage";
 
 // AUTO-COMPOSED by the per-route native authoring pass — entries are
 // merged per route from each accepted patch; hand edits are overwritten.
@@ -34,5 +35,6 @@ export const nativeRoutes: Record<string, ComponentType<NativeRouteProps>> = {
   "/refund/": Refund,
   "/terms/": Terms,
   "/3-frame-vertical-storyboard-template/": ThreeFrameTransition,
+  "/2-frame-vertical-storyboard-template/": TwoFrameTemplate,
 };
 
