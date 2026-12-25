@@ -34,24 +34,42 @@
 }
 
 .lead,
-.steps,
 .hint,
-.related {
+.related,
+.lesson p {
   max-width: 65ch;
 }
 
 .lead {
-  margin: 0.85rem 0 0;
-  font-size: 1.05rem;
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
 }
 
-.steps {
-  margin: 0.85rem 0 0;
-  padding-left: 1.25rem;
+.lesson {
+  display: grid;
+  gap: var(--ss-group);
+  max-width: 44rem;
+  margin-top: var(--ss-group);
 }
 
-.steps li + li {
-  margin-top: 0.4rem;
+.lesson section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.65rem;
+}
+
+.lesson p {
+  margin: 0;
+}
+
+.comparison {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem;
+  background: #e4f4ee;
+  border-inline-start: 4px solid #005548;
+  border-radius: 0 8px 8px 0;
 }
 
 .related {
@@ -61,7 +79,8 @@
   margin-top: 1rem;
 }
 
-.related a {
+.related a,
+.lesson a {
   color: #005548;
   font-weight: 700;
   text-decoration: underline;
@@ -71,13 +90,16 @@
   align-items: center;
 }
 
-.related a:hover {
+.related a:hover,
+.lesson a:hover {
   color: #002923;
 }
 
 .related a:focus-visible,
+.lesson a:focus-visible,
+.lesson button:focus-visible,
 .download:focus-visible,
-.frame textarea:focus-visible {
+.frame:focus-within {
   outline: 3px solid #a01840;
   outline-offset: 3px;
 }
@@ -98,6 +120,7 @@
 .pair {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-evenly;
   gap: 1rem 1.25rem;
   border: 0;
   margin: 0;
@@ -112,7 +135,8 @@
 }
 
 .cell {
-  width: min(100%, 12.5rem);
+  flex: 1 1 0;
+  max-width: 12.5rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -147,6 +171,7 @@
 .frame textarea {
   position: absolute;
   inset: 0;
+  scroll-margin-block-start: 3rem;
   width: 100%;
   height: 100%;
   margin: 0;
@@ -210,7 +235,33 @@
 }
 
 @media (max-width: 420px) {
+  .tool {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    gap: 0.625rem;
+  }
+
+  .pair {
+    column-gap: 0.5rem;
+  }
+
   .download {
     width: 100%;
+  }
+}
+
+@media print {
+  .lead,
+  .lesson,
+  .related,
+  .tool .hint,
+  .actions,
+  .status,
+  .error {
+    display: none;
+  }
+
+  .frame textarea::placeholder {
+    color: transparent;
   }
 }
