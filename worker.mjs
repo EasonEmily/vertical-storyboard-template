@@ -200,6 +200,229 @@ async function retainedStyle(request, response, env, ctx) {
   return response;
 }
 
+// POST /api/_site/events is served by this Worker, never by Pages Functions.
+// The kit posts one {name, path, props, sid}. Visits are page_view rows whose
+// props.entrance is true, so filtering must keep that flag for a first external
+// or direct landing and must keep a validated site_version_id. The beacon's
+// Referer header is the current page, so it is not used to clear entrance.
+// Aggregate mode (runtimePrivacy.analytics in lib/site-config.json) stores no
+// sid and no visitor identifier. Drop raw URLs, query strings, and identifiers.
+// x-shipsite-probe: 1, x-shipsite-qa-visit, and automation signals set probe=1.
+const EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
+const SERVER_ONLY_EVENTS = new Set([
+  "purchase", "refund", "paid_task", "checkout_started", "checkout_completed",
+  "checkout_expired", "payment_failed",
+]);
+const SITE_VERSION = /^ver_[A-Za-z0-9_.-]{1,124}$/;
+const UTM_VALUE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+const PLACEMENT = /^bl_[0-9a-f]{8}-[0-9a-f]{3}$/;
+const TOKEN = /^[a-z0-9][a-z0-9_.-]{0,39}$/;
+const VARIANT = /^[a-z0-9][a-z0-9_.,:-]{0,79}$/;
+const FMT = /^[a-z0-9][a-z0-9+._-]{0,39}$/;
+const FORMAT = /^[a-z0-9][a-z0-9_.-]{0,19}$/;
+const MEASUREMENT_MODE = "aggregate";
+const eventHits = new Map();
+const eventsSchema = new WeakMap();
+
+function eventJson(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function marked(value) {
+  return value === 1 || value === true || (typeof value === "string" && /^(1|true)$/i.test(value.trim()));
+}
+
+function privacyOptOut(request) {
+  if (MEASUREMENT_MODE === "none") return true;
+  if (MEASUREMENT_MODE !== "aggregate") return false;
+  const dnt = (request.headers.get("dnt") || "").trim().toLowerCase();
+  const gpc = (request.headers.get("sec-gpc") || "").trim();
+  return dnt === "1" || dnt === "yes" || gpc === "1";
+}
+
+function automationSignal(request, props, name) {
+  if (marked(request.headers.get("x-shipsite-probe"))) return true;
+  if (request.headers.get("x-shipsite-qa-visit")) return true;
+  const ua = request.headers.get("user-agent") || "";
+  if (/HeadlessChrome|Playwright|Puppeteer|PhantomJS|Selenium|webdriver/i.test(ua)) return true;
+  if (/^(?:probe|smoke|deploy_probe)_/.test(name)) return true;
+  if ([props.self_test, props.own_or_test, props.ownOrTest, props.is_test, props.qa_probe, props.probe, props.synthetic, props.test].some(marked)) return true;
+  const live = props.livemode;
+  if (live === false || live === 0 || /^(?:false|0)$/i.test(String(live ?? "").trim())) return true;
+  if (/^(?:test|sandbox)$/i.test(String(props.mode ?? "").trim())) return true;
+  if ([props.test_run_id, props.testRunId].some((value) => typeof value === "string" && value.trim())) return true;
+  return false;
+}
+
+function plainHost(value) {
+  if (typeof value !== "string") return "";
+  let host = value.trim().toLowerCase();
+  if (host.endsWith(".")) host = host.slice(0, -1);
+  if (!host || host.length > 253) return "";
+  if (host.includes(":") || host.includes("/") || host.includes("?") || host.includes("#") || host.includes("@") || host.includes(" ") || host.includes("%")) return "";
+  const labels = host.split(".");
+  const labelOk = (label) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label);
+  return labels.length && labels.every(labelOk) ? host : "";
+}
+
+function cleanPath(value) {
+  if (typeof value !== "string" || !value.trim()) return "/";
+  let path = value.trim();
+  if (path.includes("://")) {
+    try { path = new URL(path).pathname || "/"; } catch { return "/"; }
+  }
+  const query = path.indexOf("?");
+  const hash = path.indexOf("#");
+  const cut = query < 0 ? hash : hash < 0 ? query : Math.min(query, hash);
+  if (cut >= 0) path = path.slice(0, cut);
+  try { path = decodeURIComponent(path); } catch { return "/"; }
+  if (!path.startsWith("/")) path = `/${path}`;
+  if (path.length > 180) return "/";
+  for (let i = 0; i < path.length; i++) {
+    const code = path.charCodeAt(i);
+    const ch = path[i];
+    const ok = ch === "/" || ch === "-" || ch === "_" || ch === "." || ch === "~"
+      || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+    if (!ok) return "/";
+  }
+  return path || "/";
+}
+
+function token(value, pattern = TOKEN) {
+  if (typeof value !== "string") return "";
+  const text = value.trim().toLowerCase();
+  return pattern.test(text) ? text : "";
+}
+
+function finiteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 1e12 ? value : undefined;
+}
+
+function requestHost(request) {
+  try { return new URL(request.url).hostname.toLowerCase(); } catch { return ""; }
+}
+
+export function sanitizeSiteEvent(body, request) {
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!EVENT_NAME.test(name)) return { error: "invalid_name", status: 400 };
+  if (SERVER_ONLY_EVENTS.has(name)) return { error: "refused", status: 400 };
+  const raw = body?.props && typeof body.props === "object" && !Array.isArray(body.props) ? body.props : {};
+  const host = requestHost(request);
+  const referrer = plainHost(raw.referrer);
+  const props = {};
+  const version = typeof raw.site_version_id === "string" ? raw.site_version_id.trim() : "";
+  if (SITE_VERSION.test(version)) props.site_version_id = version;
+  if (automationSignal(request, raw, name)) props.probe = 1;
+  if (name === "page_view" && marked(raw.entrance) && !(referrer && host && referrer === host)) {
+    props.entrance = true;
+    if (referrer && referrer !== host) props.referrer = referrer;
+  }
+  for (const key of ["utm_source", "utm_medium", "utm_campaign"]) {
+    const tag = token(raw[key], UTM_VALUE);
+    if (tag) props[key] = tag;
+  }
+  const placement = token(raw.utm_content, PLACEMENT);
+  if (placement) props.utm_content = placement;
+  if (marked(raw.retry)) props.retry = true;
+  for (const key of ["offer_id", "moment", "plan_id", "reason", "where", "sample", "demo", "source", "plan", "offer", "outcome", "next", "lane", "use"]) {
+    const value = token(raw[key]);
+    if (value) props[key] = value;
+  }
+  const variant = token(raw.variant, VARIANT);
+  if (variant) props.variant = variant;
+  const fmt = token(raw.fmt, FMT);
+  if (fmt) props.fmt = fmt;
+  const format = token(raw.format, FORMAT);
+  if (format) props.format = format;
+  for (const key of ["ms", "dur_s", "kbps", "amount_usd", "tempo_gap_pct", "key_dist_st", "megapixels"]) {
+    const number = finiteNumber(raw[key]);
+    if (number !== undefined) props[key] = number;
+  }
+  return { name, path: cleanPath(body?.path), props, sid: "" };
+}
+
+function rateLimited(request) {
+  const qa = request.headers.get("x-shipsite-qa-visit");
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const key = qa ? `qa:${qa.slice(0, 80)}` : ip ? `ip:${ip}` : "anon";
+  const now = Date.now();
+  const recent = (eventHits.get(key) || []).filter((at) => now - at < 60000);
+  if (recent.length >= 300) {
+    eventHits.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  eventHits.set(key, recent);
+  if (eventHits.size > 2000) eventHits.delete(eventHits.keys().next().value);
+  return false;
+}
+
+function newEventId() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let hex = "";
+  for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+  return `evt_${hex}`;
+}
+
+function ensureEventsSchema(db) {
+  let pending = eventsSchema.get(db);
+  if (!pending) {
+    pending = (async () => {
+      try {
+        await db.prepare("CREATE TABLE IF NOT EXISTS shipsite_events (id TEXT PRIMARY KEY, name TEXT, path TEXT, props TEXT, occurred_at TEXT, sid TEXT)").run();
+      } catch { /* migrations already own an existing table */ }
+      try {
+        const info = await db.prepare("PRAGMA table_info(shipsite_events)").all();
+        const rows = Array.isArray(info) ? info : info?.results || [];
+        if (rows.length && !rows.some((col) => col.name === "sid")) {
+          await db.prepare("ALTER TABLE shipsite_events ADD COLUMN sid TEXT").run();
+        }
+      } catch { /* sid repair is best-effort and never blocks a new visit */ }
+      try {
+        await db.prepare("CREATE INDEX IF NOT EXISTS shipsite_events_occurred_at ON shipsite_events(occurred_at)").run();
+      } catch { /* index is optional */ }
+    })();
+    eventsSchema.set(db, pending);
+  }
+  return pending;
+}
+
+export async function handleSiteEvents(request, env) {
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405, headers: { Allow: "POST", "Cache-Control": "no-store" } });
+  }
+  let body;
+  try {
+    const raw = await request.text();
+    if (!raw || raw.length > 8192) return eventJson({ ok: false, error: "invalid_body" }, 400);
+    body = JSON.parse(raw);
+  } catch {
+    return eventJson({ ok: false, error: "invalid_body" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return eventJson({ ok: false, error: "invalid_body" }, 400);
+  const event = sanitizeSiteEvent(body, request);
+  if (event.error) return eventJson({ ok: false, error: event.error }, event.status || 400);
+  if (privacyOptOut(request)) return eventJson({ ok: true });
+  if (rateLimited(request)) return eventJson({ ok: false, error: "rate_limited" }, 429);
+  if (!env?.DB?.prepare) return eventJson({ ok: false, error: "unavailable" }, 503);
+  try {
+    await ensureEventsSchema(env.DB);
+    await env.DB.prepare("INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(newEventId(), event.name, event.path, JSON.stringify(event.props), new Date().toISOString(), event.sid)
+      .run();
+  } catch {
+    return eventJson({ ok: false, error: "unavailable" }, 503);
+  }
+  return eventJson({ ok: true });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const secureUrl = httpsRedirectFor(request.url);
@@ -207,6 +430,7 @@ export default {
     const canonical = publicHostRedirect(request, env);
     if (canonical) return Response.redirect(canonical, 308);
     const url=new URL(request.url);
+    if (url.pathname === "/api/_site/events" || url.pathname === "/api/_site/events/") return handleSiteEvents(request, env);
     if(url.pathname.startsWith('/api/')) return inbox(request,env);
     const response = await retainedStyle(request, await env.ASSETS.fetch(request), env, ctx);
     const headers = new Headers(response.headers);
