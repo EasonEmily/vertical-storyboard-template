@@ -5,7 +5,7 @@ import type {NativeRouteProps} from './registry';
 import {uiStringsFor} from '@/lib/ui-strings';
 import {Board} from './Board';
 function practiceEntry(body:string){
- const match=body.match(/\[([^\]]+)\]\((\/3-frame-vertical-storyboard-template\/)\)/);
+ const match=body.match(/\[([^\]]+)\]\((\/(?:2-frame-vertical-storyboard-template|3-frame-vertical-storyboard-template)\/)\)/);
  return match?<p><a className="return" href={match[2]}>{match[1]}</a></p>:null;
 }
 export default function Home(props:NativeRouteProps){
