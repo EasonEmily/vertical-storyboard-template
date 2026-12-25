@@ -5,9 +5,9 @@ import type {UiStrings} from '@/lib/ui-strings';
 import {compose,readPhoto,type Shot} from './paper';
 
 type Sheet={frames:number;paper:string;shots:Shot[]};
-const fresh=():Sheet=>({frames:3,paper:'A4',shots:Array.from({length:6},(_,id)=>({id,note:''}))});
-export function Board({ui}:{ui:UiStrings}){
- const [board,set]=useState(fresh), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
+const fresh=(notes:readonly string[]=[]):Sheet=>({frames:3,paper:'A4',shots:Array.from({length:6},(_,id)=>({id,note:notes[id]??''}))});
+export function Board({ui,initialNotes}:{ui:UiStrings;initialNotes?:readonly string[]}){
+ const [board,set]=useState(()=>fresh(initialNotes)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
  const [moving,move]=useState<number>(), [badPhoto,bad]=useState<number>(),[loading,load]=useState<number>();
  const [state,status]=useState<'idle'|'working'|'success'|'error'>('idle');
  const [progress,report]=useState(0), [open,show]=useState(false);
