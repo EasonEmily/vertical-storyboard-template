@@ -1,0 +1,196 @@
+.hero {
+  row-gap: var(--space-2xs);
+  padding-block-end: var(--ss-group);
+}
+
+.hero :global(.ss-hero-head) h1 {
+  margin-block-end: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-s);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.hero :global(.editor) {
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.hero :global(.frames[data-count]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 21rem));
+  justify-content: center;
+  align-items: start;
+  gap: var(--ss-group);
+  margin: var(--space-s) 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.hero :global(.frames[data-count='2']) {
+  grid-template-columns: repeat(2, minmax(0, 21rem));
+}
+
+.hero :global(.shot) {
+  max-width: none;
+}
+
+.hero :global(.number) {
+  border-bottom: 1px solid var(--line);
+}
+
+.hero :global(.photo) {
+  width: 6rem;
+  margin-block: var(--space-xs);
+  background: var(--surface-alt);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.hero :global(.photo span) {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 0.15rem;
+}
+
+.hero :global(.note) {
+  display: block;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.hero :global(.editor .note textarea) {
+  height: 8.5rem;
+  min-height: 8.5rem;
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.hero :global(.moves) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.hero :global(.editor progress) {
+  margin-top: var(--space-xs);
+}
+
+.guide {
+  padding-block-start: var(--space-s);
+}
+
+@media (max-width: 46rem) {
+  .hero {
+    padding-block-start: var(--space-xs);
+  }
+
+  .hint {
+    margin-bottom: var(--space-xs);
+    line-height: 1.35;
+  }
+
+  .hero :global(.editor .tools) {
+    gap: 0.25rem 0.625rem;
+  }
+
+  .hero :global(.frames[data-count]) {
+    grid-template-columns: minmax(0, 32rem);
+    margin-block: var(--space-xs);
+    gap: var(--space-s);
+  }
+
+  .hero :global(.shot) {
+    display: grid;
+    grid-template-columns: clamp(4.5rem, 28%, 5.5rem) minmax(0, 1fr);
+    gap: 0.375rem 0.625rem;
+    align-items: center;
+  }
+
+  .hero :global(.number),
+  .hero :global(.remove),
+  .hero :global(.shot [role='alert']) {
+    grid-column: 1 / -1;
+  }
+
+  .hero :global(.photo) {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    margin: 0;
+  }
+
+  .hero :global(.note) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .hero :global(.editor .finish .ss-action) {
+    width: 100%;
+    align-items: stretch;
+  }
+}
+
+@media print {
+  .page :global(.editor) {
+    border: 0;
+    container-type: normal;
+  }
+
+  .page :global(.proof img) {
+    break-inside: avoid;
+  }
+
+  .page:not(:has(:global(.proof))) {
+    background: white;
+  }
+
+  .page :global([data-chrome]),
+  .page :global(.skip-link),
+  .page :global(.ss-section),
+  .page :global(.tools),
+  .page :global(.finish),
+  .page :global(.editor button),
+  .page :global(.photo span),
+  .page :global(.photo svg),
+  .page :global(.receipt),
+  .hint {
+    display: none;
+  }
+
+  .hero :global(.frames[data-count]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5mm;
+  }
+
+  .hero :global(.frames[data-count='2']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero :global(.shot) {
+    display: block;
+    break-inside: avoid;
+  }
+
+  .hero :global(.photo) {
+    width: 27mm;
+    margin: 3mm auto;
+    background: white;
+    border: 1pt solid currentColor;
+  }
+
+  .hero :global(.editor .note textarea) {
+    field-sizing: content;
+    height: auto;
+    min-height: 8em;
+    border: 0;
+    padding: 0;
+    font-size: 10pt;
+    resize: none;
+  }
+}
