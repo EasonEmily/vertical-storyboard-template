@@ -1,0 +1,213 @@
+.review :global(.editor) {
+  padding: clamp(0.625rem, 2vw, 1.5rem);
+}
+
+.review :global(.tools) {
+  gap: 0.375rem 1rem;
+}
+
+.review :global(.frames[data-count]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: var(--space-s-m);
+  margin: var(--space-xs-s) 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.review :global(.shot) {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: clamp(5.5rem, 33%, 10rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem 0.875rem;
+  max-width: none;
+  text-align: left;
+}
+
+.review :global(.number),
+.review :global(.remove),
+.review :global(.shot [role='alert']),
+.field {
+  grid-column: 1 / -1;
+}
+
+.review :global(.number) {
+  border-bottom: 1px solid var(--line);
+}
+
+.review :global(.moves) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.review :global(.photo) {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  overflow-wrap: anywhere;
+}
+
+.review :global(.photo:has(img)) {
+  aspect-ratio: auto;
+  background: white;
+  border-style: solid;
+}
+
+.review :global(.photo img) {
+  position: static;
+  aspect-ratio: 9 / 16;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.review :global(.photo span) {
+  padding: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 700;
+  background: transparent;
+}
+
+.review :global(.remove) {
+  justify-self: start;
+}
+
+.field {
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.field:has([name='notes']) {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.review .field textarea {
+  margin-top: 0.25rem;
+  min-height: 5.25rem;
+  height: 5.75rem;
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.4;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.review .field:has([name='notes']) textarea {
+  height: 7.25rem;
+}
+
+.review .field textarea::placeholder {
+  color: #526e68;
+  opacity: 1;
+}
+
+@container (min-width: 25rem) {
+  .review :global(.photo) {
+    grid-row: 2 / span 3;
+  }
+
+  .field {
+    grid-column: 2;
+  }
+
+  .review .field:has([name='notes']) textarea {
+    height: 5.75rem;
+  }
+}
+
+.example {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-s);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
+.example p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 40rem) {
+  .review :global(.editor .tools) {
+    gap: 0.125rem 0.5rem;
+  }
+
+  .review :global(.shot) {
+    column-gap: 0.625rem;
+  }
+
+  .review :global(.finish .ss-action) {
+    width: 100%;
+    align-items: stretch;
+  }
+}
+
+/* Reuse the board's print isolation, but keep the live text sheet off screen. */
+.review .printSheet {
+  display: none;
+}
+
+@media print {
+  .review :global(.editor) {
+    container-type: normal;
+    border: 0;
+  }
+
+  .review :global(.proof img) {
+    break-inside: avoid;
+  }
+
+  .printSheet article {
+    display: flow-root;
+    color: #092f2b;
+    font: 12pt/1.5 Arial, sans-serif;
+  }
+
+  .printSheet article + article {
+    break-before: page;
+  }
+
+  .printSheet h2 {
+    margin: 0 0 6mm;
+    font-size: 18pt;
+  }
+
+  .review .printSheet article img {
+    float: left;
+    width: 75mm;
+    max-width: 35%;
+    height: 133mm;
+    object-fit: contain;
+    margin: 0 8mm 3mm 0;
+    break-after: auto;
+  }
+
+  .printSheet dl {
+    margin: 0;
+  }
+
+  .printSheet dt {
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .printSheet dd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 1mm 0 6mm;
+  }
+}
