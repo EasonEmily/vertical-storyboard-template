@@ -52,7 +52,7 @@ export function allowMeasurement(allowed = true): void {
   if (!allowed) {
     try { sessionStorage.removeItem(SID_KEY); sessionStorage.removeItem(exampleKey); } catch { /* storage unavailable */ }
   }
-  w.__shipsitePageViews = 0;
+  // Consent can release an unsent view, but cannot turn an internal page into an entrance.
   if (mayReport()) { pageView(); exampleReady(); }
   // Refresh on withdrawal too. Remove the old reference even when there is no link on screen.
   w.__shipsiteFunnel?.refresh?.();
@@ -215,7 +215,8 @@ export function track(name: string, props: Readonly<Record<string, unknown>> = {
   const key = `${body.sample_code ?? ""}|${body.probe || 0}|${name}|${path}|${String(body.attempt_id ?? "")}|${body.offer_id ?? ""}|${body.variant ?? ""}|${body.moment ?? ""}`;
   const now = Date.now();
   if (!options.kit && mayReport()) sentBySite(name, path, now);
-  if (now - (last.get(key) ?? 0) < REPEAT_MS) return;
+  // pageView deduplicates kit mounts by navigation. A rapid A → B → A is three views.
+  if (!(options.kit && name === "page_view") && now - (last.get(key) ?? 0) < REPEAT_MS) return;
   last.set(key, now);
   (w.__shipsiteEvents ||= []).push({ name, path, at: new Date(now).toISOString(), props: body, ...(options.kit ? { kit: true } : {}) } satisfies Recorded);
   if (!mayReport()) return;
@@ -290,20 +291,27 @@ export function trackSeen(name: string, props: Readonly<Record<string, unknown>>
   w.setTimeout(send, OWN_HELPER_MS);
 }
 
-/** page_view for the page now shown; the visit's first page says where it came from (a host and utm_source, never a URL). */
-export function pageView(): void {
+/** One page_view per displayed page, shared by all kit mounts in this document. */
+export function pageView(restored = false): void {
   const w = win();
   if (!w) return;
-  if (measurementMode === "session" && !mayReport()) return;
+  const path = w.location.pathname || "/";
+  // In-memory navigation state only: no cookie, storage or visitor identifier.
+  // A persisted pageshow is a new view even when the pathname is unchanged.
+  if (restored || w.__shipsiteView?.path !== path) {
+    w.__shipsiteView = { path, first: !restored && !w.__shipsiteView, sent: false };
+  }
+  const view = w.__shipsiteView;
+  if (view.sent || !mayReport()) return;
+  view.sent = true;
   const props: Props = {};
   let host = "";
   try { host = w.document?.referrer ? new URL(w.document.referrer).hostname : ""; } catch { host = ""; }
   const navigation = w.performance?.getEntriesByType?.("navigation")?.[0] as { type?: string } | undefined;
-  const first = !(w.__shipsitePageViews > 0);
-  w.__shipsitePageViews = (w.__shipsitePageViews || 0) + 1;
-  if (first && host !== w.location.hostname && navigation?.type !== "reload" && navigation?.type !== "back_forward") {
-    props.entrance = true;
-    if (host) props.referrer = host;
+  const first = view.first && navigation?.type !== "reload" && navigation?.type !== "back_forward";
+  if (first && (!host || host !== w.location.hostname)) props.entrance = true;
+  if (props.entrance && host) {
+    props.referrer = host;
     const query = new URLSearchParams(w.location.search);
     for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
       if (key !== "utm_source" && !props.utm_source) break;
@@ -313,20 +321,18 @@ export function pageView(): void {
       props[key] = tag.toLowerCase();
     }
   }
-  // Record the entrance before the visitor can open checkout, even if
-  // navigation happens during the usual own-helper detection delay.
-  if (measurementMode === "session") track("page_view", props, { kit: true });
-  else trackSeen("page_view", props);
+  // The watcher owns page views. Send now through the existing first-party
+  // transport instead of waiting for another helper's duplicate-detection timer.
+  track("page_view", props, { kit: true, path });
   // A return parameter is only a browser observation. Never accept a paid
   // status or a payment identifier here. Don't replay it on refresh.
-  if (first && navigation?.type !== "reload" && navigation?.type !== "back_forward") {
+  if (first) {
     const returns = new URLSearchParams(w.location.search).getAll("checkout");
     if (returns.length === 1 && /^(cancelled|canceled|failed)$/.test(returns[0]!)) {
       track(returns[0] === "failed" ? "checkout_failure_return" : "checkout_cancel_return", {}, { kit: true });
     }
   }
   delete w.__shipsitePricingVisible;
-  const path = w.location.pathname;
   if (/^\/(?:pricing|plans)\/?$/.test(path) && mayReport()) {
     w.__shipsitePricingVisible = () => {
       if (w.location.pathname !== path || !mayReport()) return;
