@@ -29,6 +29,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const tiktokVideoUrl = absoluteSiteUrl("/tiktok-video-storyboard-template/");
+  if (!primary.some((item) => item.url === tiktokVideoUrl)) {
+    primary.push({
+      url: tiktokVideoUrl,
+      lastModified: "2026-12-26",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   const musicVideoUrl = absoluteSiteUrl("/music-video-storyboard-template/");
   if (!primary.some((item) => item.url === musicVideoUrl)) {
     primary.push({
