@@ -192,6 +192,10 @@ export function Worksheet() {
             <p><strong>Continuity mistake:</strong> The handle is level in Frame 1 but already halfway down in Frame 2. The first half of the turn disappears.</p>
             <p><strong>Fix:</strong> Redraw the start of Frame 2 with the handle level and the fingertips on the same spot. Add a downward arrow in Frame 2 to show the turn that follows.</p>
           </div>
+          <p>
+            Optional: Use the <a href="/tiktok-video-storyboard-template/">tiktok video storyboard template</a> to
+            check a screenshot of your finished video for overlays that hide the hand or handle at the cut.
+          </p>
         </section>
       </div>
     </>
