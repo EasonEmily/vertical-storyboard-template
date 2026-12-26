@@ -8,6 +8,7 @@
 import "./frame.css";
 import "./globals.css";
 import { ProductionAnalyticsTags } from "../lib/production-analytics-tags";
+import { SitePlausible } from "../components/site/SiteChrome";
 
 export const metadata = {
   title: "Shipsite Generated Site",
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <>
       <ProductionAnalyticsTags />
+      <SitePlausible />
       {children}
     </>
   );

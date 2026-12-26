@@ -1,8 +1,52 @@
 'use client';
+import { useEffect } from 'react';
+import { mayReport } from '@/lib/shipsite-events';
 import { Header, Footer } from '@/components/Layout';
 import {usePathname} from 'next/navigation';
 import { uiStringsFor } from '@/lib/ui-strings';
 import type { NativeRouteProps } from '../native/registry';
+
+const analyticsTags = {
+  plausible: {
+    src: 'https://plausible.shipsolo.io/js/script.js',
+    domain: 'verticalstoryboardtemplate.com',
+  },
+} as const;
+
+export function SitePlausible(): null {
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_BUILD_ENV !== 'production') return;
+    const w = window as Window & { __shipsitePlausible?: boolean; __shipsiteConsent?: boolean };
+    if (window.location.hostname !== analyticsTags.plausible.domain) {
+      // The older SiteEvents loader checks the build but not the hostname.
+      // Reserve its Plausible guard on production-build aliases as well.
+      w.__shipsitePlausible = true;
+      return;
+    }
+
+    function loadPlausible() {
+      if (!mayReport() || w.__shipsiteConsent === false || w.__shipsitePlausible) return;
+      if (document.querySelector(`script[src="${analyticsTags.plausible.src}"]`)) return;
+      const script = document.createElement("script");
+      script.async = true;
+      script.defer = true;
+      script.setAttribute('data-domain', analyticsTags.plausible.domain);
+      script.src = analyticsTags.plausible.src;
+      document.head.appendChild(script);
+      w.__shipsitePlausible = true;
+    }
+
+    function onConsent(event: Event) {
+      if ((event as CustomEvent).detail === true) loadPlausible();
+    }
+
+    window.addEventListener('shipsite:analytics-consent', onConsent);
+    loadPlausible();
+    return () => window.removeEventListener('shipsite:analytics-consent', onConsent);
+  }, []);
+  return null;
+}
+
 export function SiteHeader({config,currentPath}:Pick<NativeRouteProps,'config'> & {route?:NativeRouteProps['route']; currentPath?: string}){
  const path=usePathname() || currentPath || '/';
  const ui=uiStringsFor(config.language);
