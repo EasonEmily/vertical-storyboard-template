@@ -1,75 +1,142 @@
 "use client";
 
-// The provider returns to the site's own pricing page. A yearly plan may
-// now be hidden behind the default monthly switch. Reveal its existing
-// terms and button only. A return query is neither an order nor a price.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
+import { getSubscriptionPlan, quoteSubscription } from '@/lib/subscription-plans.mjs';
+import { billingWords as t, formatMessage } from '@/lib/ui-strings';
+import { accountNow, closeSales, refreshAccount, sameQuote, useAccount, type CheckoutQuote } from './AccountArea';
 
-const hints: Record<string, string> = {
-  en: "To try again, review this plan and its price.",
-  zh: "如需重试，请先确认这个套餐和价格。",
-  ja: "再試行する前に、このプランと料金をご確認ください。",
-  ko: "다시 시도하려면 이 요금제와 가격을 확인하세요.",
-  es: "Antes de volver a intentarlo, revisa este plan y su precio.",
-  pt: "Confira este plano e o preço antes de tentar novamente.",
-  fr: "Vérifiez cette offre et son prix avant de réessayer.",
-  de: "Prüfe diesen Tarif und den Preis vor einem erneuten Versuch.",
-  it: "Prima di riprovare, controlla questo piano e il prezzo.",
-  nl: "Controleer dit abonnement en de prijs voordat je het opnieuw probeert.",
-  ru: "Перед повторной попыткой проверьте тариф и цену.",
-  pl: "Przed kolejną próbą sprawdź ten plan i jego cenę.",
-  tr: "Tekrar denemeden önce bu planı ve fiyatı kontrol edin.",
-  id: "Periksa paket dan harganya sebelum mencoba lagi.",
-  vi: "Kiểm tra gói này và giá trước khi thử lại.",
-  th: "ตรวจสอบแพ็กเกจและราคาก่อนลองอีกครั้ง",
-  ar: "راجع هذه الباقة وسعرها قبل إعادة المحاولة.",
-  hi: "दोबारा कोशिश करने से पहले यह प्लान और इसकी कीमत जाँच लें।",
+const money = (cents: number) => `$${cents / 100}`;
+const tag = /^[a-z0-9][a-z0-9_.-]{0,39}$/i;
+let openingCheckout = false;
+
+// Legacy PlanCard and paywall links are input only. Never render a checkout
+// href, copy query parameters into checkout, or trust the caller's price text.
+export function planFromLink(href: unknown, offerId?: string) {
+  if (typeof href !== 'string' || !/^\/api\/pay\/checkout\/?\?/.test(href)) return null;
+  try {
+    const url = new URL(href, 'https://site.invalid');
+    const q = url.searchParams;
+    if (url.hash || [...q.keys()].some(key => !['plan', 'product', 'offer'].includes(key))) return null;
+    const ids = [...q.getAll('plan'), ...q.getAll('product')];
+    if (ids.length !== 1 || q.getAll('offer').length > 1) return null;
+    const plan = getSubscriptionPlan(ids[0]);
+    if (!plan) return null;
+    const explicit = q.get('offer');
+    if (explicit && offerId && explicit !== offerId) return null;
+    const offer = explicit ?? offerId ?? plan.id;
+    if (offer !== plan.id && !(plan.introductory && offer === `${plan.id}-intro`)) return null;
+    return { planId: plan.id, introOnly: offer !== plan.id };
+  } catch { return null; }
+}
+
+function PriceTerms({ planId, quote }: { planId: string; quote?: CheckoutQuote }) {
+  const plan = getSubscriptionPlan(planId);
+  const standard = quoteSubscription(planId, false);
+  if (!plan || !standard) return null;
+  const monthly = plan.interval === 'month';
+  const introductory = plan.introductory;
+  const showOffer = !!introductory && (!quote || quote.introductoryCycles === 1);
+  const first = quote?.initialAmountCents ?? (introductory?.amountCents ?? standard.initialAmountCents);
+  return <div className="subscription-terms">
+    <p><strong>{money(first)}</strong> {monthly ? t.firstMonth : t.firstYear}</p>
+    {showOffer && <p>{formatMessage(quote ? t.eligible : t.newCustomer, { regular: money(standard.renewalAmountCents) })}</p>}
+    <p>{formatMessage(monthly ? t.renewMonthly : t.renewYearly, { amount: money(standard.renewalAmountCents) })}</p>
+  </div>;
+}
+
+type ChoiceProps = {
+  planId: string;
+  introOnly?: boolean;
+  moment?: string;
+  variant?: string;
+  anchor?: boolean;
 };
 
-const tag = /^[a-z0-9][a-z0-9_.-]{0,39}$/i;
+/** All purchase surfaces use the same account snapshot and fresh preflight. */
+export function PlanChoice({ planId, introOnly = false, moment = 'page', variant, anchor }: ChoiceProps) {
+  const account = useAccount();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    const restored = () => setBusy(false);
+    window.addEventListener('pageshow', restored);
+    return () => { mounted.current = false; window.removeEventListener('pageshow', restored); };
+  }, []);
+  const plan = getSubscriptionPlan(planId);
+  if (!plan) return <p>{t.soon}</p>;
+  const quote = account.quotes?.find(item => item.planId === plan.id);
+  const signedIn = account.status === 'signed-in';
+  const offered = quote && (!introOnly || !signedIn || quote.introductoryCycles === 1);
+  const name = plan.tier === 'solo' ? t.solo : t.pro;
+  const period = plan.interval === 'month' ? t.monthly : t.yearly;
+  const offerId = quote?.introductoryCycles === 1 ? `${plan.id}-intro` : plan.id;
+  const label = formatMessage(t.choose, { name, period });
 
-function matches(link: HTMLAnchorElement, plan: string, offer: string | null): boolean {
-  if (link.closest("[hidden],[inert],[aria-hidden=true],[disabled],[aria-disabled=true]")) return false;
-  let url: URL;
-  try { url = new URL(link.href); } catch { return false; }
-  const q = url.searchParams;
-  if (url.origin !== location.origin || !/^\/api\/pay\/checkout\/?$/.test(url.pathname)
-    || q.getAll("plan").length !== 1 || q.get("plan") !== plan || q.getAll("offer").length > 1) return false;
-  if ([link.dataset.product, ...q.getAll("product")].some((id) => id !== undefined && id !== plan)) return false;
-  const ids = [q.get("offer"), link.dataset.offer, link.dataset.shipsiteOffer].filter((id) => id != null);
-  // Without an offer on the return we can only restore the ordinary plan.
-  return (offer === null || ids.length > 0) && ids.every((id) => id === (offer ?? plan));
+  async function buy(shown: CheckoutQuote) {
+    if (openingCheckout || busy || account.status !== 'signed-in' || accountNow() !== account) return;
+    openingCheckout = true;
+    setBusy(true);
+    setError(false);
+    let checked = account;
+    try {
+      // The status endpoint returns the server's account-specific terms. Its
+      // guarded inline checkout validates the hosted session against them.
+      await refreshAccount();
+      const latest = accountNow();
+      const actual = latest.quotes?.find(item => item.planId === shown.planId);
+      if (latest.status !== 'signed-in' || latest.user.email !== account.user.email ||
+          !actual || !sameQuote(actual, shown) || !mounted.current) throw new Error('quote_changed');
+      checked = latest;
+      const query = new URLSearchParams({ plan: actual.planId });
+      if (actual.introductoryCycles === 1) query.set('offer', `${actual.planId}-intro`);
+      const response = await fetch(`/api/pay/checkout?${query}`, {
+        credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: { accept: 'application/json', 'X-Shipsite-Checkout': 'inline-v1' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('application/json')) throw new Error('checkout_unavailable');
+      const result = await response.json();
+      // inline-v1 exposes only the server-validated destination. An unexpected
+      // payload (including conflicting terms) is not a valid handoff.
+      if (!result || typeof result.redirect !== 'string' || Object.keys(result).length !== 1) throw new Error('invalid_handoff');
+      const destination = new URL(result.redirect);
+      if (destination.protocol !== 'https:' || destination.username || destination.password ||
+          destination.origin === location.origin || accountNow() !== checked || !mounted.current) throw new Error('invalid_destination');
+      window.location.assign(destination.href);
+    } catch {
+      const latest = accountNow();
+      if (latest === checked || (latest.status === 'signed-in' && latest.user.email === account.user.email)) closeSales(latest);
+      if (mounted.current) setError(true);
+    } finally {
+      openingCheckout = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+
+  return <div className="subscription-choice" id={anchor ? plan.id : undefined} data-plan={plan.id}>
+    <span className="subscription-period">{period}</span>
+    <PriceTerms planId={plan.id} quote={signedIn ? quote : undefined} />
+    {!offered ? <p className="subscription-soon">{t.soon}</p> : account.status === 'signed-out' && account.signInReady ?
+      <a className="return subscription-button" data-shipsite-google-login="true" rel="nofollow"
+        href={`/api/auth/google/start?returnTo=${encodeURIComponent(`/pricing/#${plan.id}`)}`}>{formatMessage(t.signInChoose, { name, period })}</a> :
+      signedIn && quote ? <button type="button" className="return subscription-button" disabled={busy}
+        data-shipsite-cta="" data-shipsite-checkout="" data-product={plan.id} data-offer={offerId}
+        data-shipsite-offer={offerId} data-shipsite-moment={moment}
+        data-shipsite-variant={variant && tag.test(variant) ? variant : undefined}
+        onClick={() => void buy(quote)}>{busy ? t.checking : label}</button> : <p>{t.soon}</p>}
+    {error && <p role="alert">{t.quoteError}</p>}
+  </div>;
 }
 
 export function ShipsitePlanAction({ children }: { children: ReactNode }) {
-  const action = useRef<HTMLDivElement>(null);
-  const [hint, setHint] = useState("");
-  useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    if (q.getAll("checkout").length !== 1 || !["canceled", "failed"].includes(q.get("checkout") ?? "")) return;
-    const plan = q.get("plan"), offer = q.get("offer");
-    if (!plan || !tag.test(plan) || q.getAll("plan").length !== 1 || q.getAll("offer").length > 1 || (offer !== null && !tag.test(offer))) return;
-    const box = action.current;
-    const wrap = box?.closest(".ss-plans-wrap");
-    if (!box || !wrap || document.querySelector("[data-shipsite-checkout-retry]")) return;
-    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>(".ss-plan-action a[href]"))
-      .filter((link) => matches(link, plan, offer));
-    if (links.length !== 1 || !box.contains(links[0])) return;
-    const period = box.closest<HTMLElement>(".ss-plan")?.dataset.billing;
-    const switcher = wrap.querySelector(".ss-plan-periods");
-    if (period && switcher) {
-      const radios = Array.from(switcher.querySelectorAll<HTMLInputElement>('input[type="radio"][name="ss-billing"]'));
-      const target = radios.find((radio) => radio.value === period);
-      // Never override a visitor who already picked another period while the page hydrated.
-      if (!target || target.matches(":disabled") || radios.some((radio) => radio.checked && !radio.defaultChecked && radio !== target)) return;
-      if (document.querySelectorAll(".ss-plan-periods").length > 1) return;
-      target.checked = true;
-    }
-    const lang = document.documentElement.lang.toLowerCase().split("-")[0] ?? "";
-    if (Object.hasOwn(hints, lang)) setHint(hints[lang]);
-  }, []);
-  return <div className="ss-plan-action" ref={action}>
-    {hint ? <p data-shipsite-checkout-retry="" role="status" className="ss-plan-terms">{hint}</p> : null}
-    {children}
+  // Layout.PlanCard passes an action slot. Preserve ordinary free links, but
+  // never put an unchecked payment link/button into the static document.
+  const link = isValidElement<{ href?: unknown }>(children) && children.type === 'a' ? children.props.href : null;
+  const selected = planFromLink(link);
+  const free = typeof link === 'string' && ['/', '/#board', '#board', '/pricing/', '/contact/'].includes(link);
+  return <div className="ss-plan-action">
+    {selected ? <PlanChoice {...selected} /> : free ? children : <p className="ss-plan-terms">{t.soon}</p>}
   </div>;
 }
