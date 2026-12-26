@@ -2,7 +2,7 @@
   "title": "Vertical Storyboard Template Pricing",
   "description": "Compare Free, Solo and Pro for printable storyboards and repeat projects. See monthly and yearly billing before you choose.",
   "h1": "Pricing",
-  "heroText": "Make a storyboard for free today. Solo and Pro are coming soon.",
+  "heroText": "Make a storyboard for free today. No account or payment is required for PDF downloads.",
   "ctas": [
     {
       "label": "Make a free storyboard",
@@ -14,19 +14,19 @@
     {
       "id": "plans",
       "title": "Storyboard plans",
-      "body": "Only the free plan is available. No account or payment is required.",
+      "body": "Compare monthly and yearly plans. All prices are in US dollars. Subscriptions renew automatically unless canceled.",
       "items": [
         {
           "title": "Free",
-          "body": "$0. Download a blank or filled PDF without signing in."
+          "body": "Download a blank or filled PDF without signing in."
         },
         {
           "title": "Solo",
-          "body": "Coming soon. $3 for the first month, then $5/month. Or $50/year, billed yearly. For independent creators who reuse boards."
+          "body": "For independent creators who reuse boards."
         },
         {
           "title": "Pro",
-          "body": "Coming soon. $9/month or $90/year, billed yearly. For producers keeping multiple shoots in rotation."
+          "body": "For producers keeping multiple shoots in rotation."
         }
       ]
     },
@@ -90,7 +90,7 @@
     },
     {
       "question": "How do I cancel?",
-      "answer": "Cancel before your next renewal if you do not want another charge. If you need help, use the [billing contact form](/contact/)."
+      "answer": "Sign in on this page and choose Manage subscription to cancel before your next renewal. If you need help, use the [billing contact form](/contact/)."
     },
     {
       "question": "How do I ask for a refund?",
@@ -114,7 +114,7 @@
         "name": "How do I cancel?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Cancel before your next renewal if you do not want another charge. If you need help, use the billing contact form."
+          "text": "Sign in on this page and choose Manage subscription to cancel before your next renewal. If you need help, use the billing contact form."
         }
       },
       {

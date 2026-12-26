@@ -24,10 +24,9 @@
 // nothing (variants of one split test share the moment, since lib/experiments.ts shows only the assigned one). Wrap the
 // tool in <PaywallMoments> when a card renders on the server; in the browser the page's own registry is used.
 //
-// Every word is a prop (lib/ui-strings.ts and the contract), never a literal here, and every price comes from the
-// pricing contract's entry offer: offer.button, offer.terms and offer.href are the contract's own (Shipsite's brief
-// gives them). The button links /api/pay/checkout only, rel="nofollow" (a crawler that follows it opens a real
-// checkout). There is no slot for counts, reviews or deadlines.
+// Offer metadata identifies the selection. PlanChoice supplies the actual
+// prices and actions from the shared contract and guarded server status.
+// No offer href is rendered as a navigable checkout link.
 //
 // Funnel and experiment marks (selling funnel contract): each card carries data-shipsite-paywall with
 // data-shipsite-moment, data-shipsite-offer and, when given, data-shipsite-variant; its button carries
@@ -36,6 +35,9 @@
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from "react";
+import { PlanChoice, planFromLink } from './ShipsitePlanAction';
+import { getSubscriptionPlan } from '@/lib/subscription-plans.mjs';
+import { billingWords as t } from '@/lib/ui-strings';
 
 export type PaywallMoment = "wait" | "limit" | "result" | "export" | "return";
 
@@ -69,19 +71,15 @@ export function offerIsShowable(offer: PaywallOffer | null | undefined): offer i
   return checkoutOffer(offer) !== null;
 }
 
-// The entry contract supplies a plan URL and a separate offer id. Carry
-// introductory terms through a plain link even without analytics or JS.
+// Validate the offer shape before claiming a paywall slot. Unknown or
+// ambiguous plan selections cannot be converted into a purchase action.
 function checkoutOffer(offer: PaywallOffer | null | undefined): PaywallOffer | null {
   if (!offer || typeof offer.id !== "string" || !TAG.test(offer.id) || !TAG.test(offer.tierId)
     || typeof offer.button !== "string" || !offer.button.trim() || !/^\/api\/pay\/checkout\/?\?/.test(offer.href)) return null;
-  const url = new URL(offer.href, "https://site.invalid");
-  const plans = [...url.searchParams.getAll("plan"), ...url.searchParams.getAll("product")];
-  const offers = url.searchParams.getAll("offer");
-  if (plans.length !== 1 || plans[0] !== offer.tierId || offers.length > 1 || (offers.length === 1 && offers[0] !== offer.id)) return null;
-  const tier = offer.tierId.toLowerCase();
-  if (offers.length || (offer.id !== tier + "-intro" && offer.id !== tier + "-trial")) return offer;
-  url.searchParams.set("offer", offer.id);
-  return { ...offer, href: url.pathname + url.search + url.hash };
+  const selected = planFromLink(offer.href, offer.id);
+  const plan = selected && getSubscriptionPlan(selected.planId);
+  if (!plan || (offer.tierId !== plan.id && offer.tierId !== plan.tier)) return null;
+  return offer;
 }
 
 // ---- One offer per moment: the page-level registry ----
@@ -172,13 +170,6 @@ function cardMarks(moment: PaywallMoment, offer: PaywallOffer, marks: Marks): Re
   return out;
 }
 
-function ctaMarks(moment: PaywallMoment, offer: PaywallOffer, marks: Marks): Record<string, string> {
-  const out: Record<string, string> = { "data-shipsite-cta": "", "data-shipsite-moment": moment, "data-shipsite-offer": offer.id, "data-shipsite-checkout": "", "data-product": offer.tierId };
-  if (/[?&]offer=/.test(offer.href)) out["data-offer"] = offer.id;
-  if (marks.variant && TAG.test(marks.variant)) out["data-shipsite-variant"] = marks.variant;
-  return out;
-}
-
 // ---- Look: the site's tokens, a fallback where the site defines none ----
 
 const look = {
@@ -218,12 +209,8 @@ function Title({ level, id, children }: { level: HeadingLevel; id: string; child
 }
 
 function Checkout({ moment, offer, marks }: { moment: PaywallMoment; offer: PaywallOffer; marks: Marks }) {
-  return (
-    <>
-      <a href={offer.href} rel="nofollow" {...ctaMarks(moment, offer, marks)} style={look.button}>{offer.button}</a>
-      {offer.terms ? <p style={look.terms}>{offer.terms}</p> : null}
-    </>
-  );
+  const selected = planFromLink(offer.href, offer.id);
+  return selected ? <PlanChoice {...selected} moment={moment} variant={marks.variant} /> : <p style={look.terms}>{t.soon}</p>;
 }
 
 // ---- OfferCard ----
@@ -309,12 +296,11 @@ export function WaitCompare({ offer: source, title, freeSeconds, paidSeconds, fr
     // The light line: the pain and the comparison in one row, a text link to the same checkout, never over the tool.
     const hide = () => setHidden(true);
     return (
-      <p id={titleId} {...cardMarks("wait", offer, marks)} style={look.line}>
+      <div id={titleId} {...cardMarks("wait", offer, marks)} style={look.line}>
         <span>{title} · {freeLabel} {say(free)} · {paidLabel} {say(paid)}</span>
-        <a href={offer.href} rel="nofollow" {...ctaMarks("wait", offer, marks)} style={look.link}>{offer.button}</a>
-        {offer.terms ? <span>{offer.terms}</span> : null}
+        <Checkout moment="wait" offer={offer} marks={marks} />
         {dismissLabel ? <button type="button" style={look.close} aria-label={dismissLabel} onClick={hide}>×</button> : null}
-      </p>
+      </div>
     );
   }
   return (
