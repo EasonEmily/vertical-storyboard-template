@@ -1,0 +1,160 @@
+.hero {
+  row-gap: var(--space-2xs);
+  padding-block-end: var(--ss-group);
+}
+
+.hero :global(.ss-hero-head) h1 {
+  margin-block-end: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-s);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.hero :global(.editor) {
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+.hero :global(.tools) {
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.hero :global(.history) {
+  gap: 0.625rem;
+}
+
+.hero :global(.editor button) {
+  min-height: 44px;
+}
+
+.hero :global(.frames[data-count]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-s);
+  margin: var(--space-xs) 0 var(--space-s);
+  padding: 0;
+  overflow: visible;
+}
+
+.hero :global(.shot) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  max-width: none;
+  padding: var(--space-xs-s);
+  border: 1px solid #9ac5b7;
+  border-radius: 12px;
+  background: #effbf6;
+}
+
+.hero :global(.shot) h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: var(--step-1);
+}
+
+.hero :global(.shot) h2 span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 6px;
+  background: #005548;
+  color: white;
+  font: 700 1rem/1 'DM Sans', sans-serif;
+}
+
+.hero fieldset label {
+  display: block;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.hero :global(.editor) :is(input, textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-block-size: 44px;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 2px solid #48756b;
+  border-radius: 7px;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.hero :global(.shot) input {
+  font-variant-numeric: tabular-nums;
+}
+
+.hero :global(.finish) {
+  margin-top: var(--space-s);
+}
+
+.hero :global([data-shipsite-sample]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.25rem var(--space-s);
+  margin-top: var(--space-xs);
+  text-align: center;
+}
+
+.hero :global([data-shipsite-sample]) button {
+  min-height: 44px;
+  padding-inline: 0.5rem;
+  color: #003e35;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.hero :global([data-shipsite-sample]) span {
+  font-size: var(--step--1);
+}
+
+.guide {
+  padding-block-start: var(--space-s);
+}
+
+@media (max-width: 49rem) {
+  .hero {
+    padding-block-start: var(--space-xs);
+  }
+
+  .hint {
+    margin-bottom: var(--space-xs);
+    line-height: 1.35;
+  }
+
+  .hero :global(.frames[data-count]) {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0.5rem;
+  }
+
+  .hero :global(.tools) {
+    font-size: 0.9375rem;
+  }
+
+  .hero :global(.editor .finish .ss-action) {
+    width: 100%;
+    min-width: 0;
+    align-items: stretch;
+  }
+
+  .hero :global(.editor [data-tool-run]) {
+    padding-inline: 0.5rem;
+    font-size: 1rem;
+  }
+}
