@@ -23,22 +23,111 @@
 // marker), so signing out never leaves a raw {"ok":true} page on screen; a fetch keeps the JSON answer.
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { getSubscriptionPlan, quoteSubscription, subscriptionPlans } from '@/lib/subscription-plans.mjs';
+import { billingWords as t, formatMessage } from '@/lib/ui-strings';
+
+export type CheckoutQuote = NonNullable<ReturnType<typeof quoteSubscription>> & {
+  intervalCount: 1; quantity: 1; trialDays: 0; autoRenew: true;
+};
+type Plan = NonNullable<ReturnType<typeof getSubscriptionPlan>>;
+type UsageKey = 'usesPerMonth' | 'savedProjects' | 'copiesPerMonth';
+type Billing = {
+  state: 'none' | 'paid' | 'failed' | 'canceled' | 'expired' | 'pending' | 'processing';
+  subscription: boolean;
+  period: { plan: Plan; until: number; used: Partial<Record<UsageKey, number>> } | null;
+};
+
+const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+
+export function sameQuote(value: unknown, expected: CheckoutQuote): boolean {
+  return record(value) && Object.keys(value).length === Object.keys(expected).length &&
+    Object.entries(expected).every(([key, amount]) => Object.hasOwn(value, key) && value[key] === amount);
+}
+
+// Only the authenticated server can select the introductory cycle. Validate
+// every field of all four terms, including units, quantity and renewal policy.
+export function quotesOf(value: unknown): CheckoutQuote[] | null {
+  if (!record(value) || value.purchasable !== true || typeof value.signedIn !== 'boolean' ||
+      !Array.isArray(value.plans) || value.plans.length !== subscriptionPlans.length) return null;
+  const rows: unknown[] = value.plans;
+  const result: CheckoutQuote[] = [];
+  for (const plan of subscriptionPlans) {
+    const matches = rows.filter(row => record(row) && row.planId === plan.id);
+    const row = matches[0];
+    if (matches.length !== 1 || !record(row)) return null;
+    const intro = value.signedIn && !!plan.introductory && row.introductoryCycles === 1;
+    const quote = quoteSubscription(plan.id, intro);
+    if (!quote) return null;
+    const expected: CheckoutQuote = { ...quote, intervalCount: 1, quantity: 1, trialDays: 0, autoRenew: true };
+    if (!sameQuote(row, expected)) return null;
+    result.push(expected);
+  }
+  return result;
+}
+
+// A management binding is not a paid period. Only the entitlement endpoint
+// may identify an unexpired period, including time already paid before a
+// cancellation or a failed renewal. Never infer a grant from /auth/me.
+export function billingOf(value: unknown, now = Date.now()): Billing | null {
+  if (!record(value) || value.signedIn !== true || typeof value.subscription !== 'boolean' ||
+      typeof value.state !== 'string' || !['none', 'paid', 'failed', 'canceled', 'expired', 'pending', 'processing'].includes(value.state)) return null;
+  const state = value.state as Billing['state'];
+  const billing: Billing = { state, subscription: value.subscription && state !== 'expired' && state !== 'none', period: null };
+  if (value.plan === 'free') return value.limits === null && value.paidUntilMs === null ? billing : null;
+  const plan = getSubscriptionPlan(value.planId);
+  const until = value.paidUntilMs;
+  const limits = value.limits;
+  if (!plan || value.plan !== plan.tier || !record(limits) || !billing.subscription ||
+      !['paid', 'canceled', 'failed'].includes(state) || typeof until !== 'number' || !Number.isSafeInteger(until) ||
+      until <= now || until >= 8640000000000000 || !Object.entries(plan.limits).every(([key, limit]) => limits[key] === limit)) return null;
+  const used: Partial<Record<UsageKey, number>> = {};
+  if (record(value.used)) for (const key of ['usesPerMonth', 'savedProjects', 'copiesPerMonth'] as const) {
+    const count = value.used[key];
+    if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) used[key] = count;
+  }
+  billing.period = { plan, until, used };
+  return billing;
+}
 
 export type AccountUser = { email: string; name: string | null; picture: string | null };
-export type Account =
+export type Account = (
   | { status: "loading" }
   | { status: "signed-out"; signInReady: boolean }
-  | { status: "signed-in"; user: AccountUser; plan: string; subscription: boolean };
+  | { status: "signed-in"; user: AccountUser; plan: string; subscription: boolean; billing?: Billing | null; waiting?: boolean }
+) & { quotes?: CheckoutQuote[] | null };
 
 const HINT_COOKIE = "shipsite_session_hint";
 
-let current: Account = { status: "loading" };
+const initial: Account = { status: "loading" };
+let current: Account = initial;
+let generation = 0;
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 let pending: Promise<void> | null = null;
 const listeners = new Set<() => void>();
-const publish = (next: Account) => { current = next; listeners.forEach((listener) => listener()); };
+function publish(next: Account) {
+  clearTimeout(expiryTimer);
+  current = next;
+  listeners.forEach(listener => listener());
+  const period = next.status === 'signed-in' ? next.billing?.period : null;
+  if (period) {
+    const checkExpiry = () => {
+      if (current !== next) return;
+      const remaining = period.until - Date.now();
+      if (remaining > 0) { expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 2147483647)); return; }
+      publish(initial);
+      void refreshAccount();
+    };
+    checkExpiry();
+  }
+}
+
+export function closeSales(snapshot: Account) {
+  if (current === snapshot) publish({ ...snapshot, quotes: null });
+}
 
 function hasSessionHint(): boolean {
-  return typeof document !== "undefined" && document.cookie.split(";").some((part) => part.trim().startsWith(`${HINT_COOKIE}=`));
+  try { return typeof document !== 'undefined' && document.cookie.split(';').some(part => part.trim().startsWith(`${HINT_COOKIE}=`)); }
+  catch { return false; }
 }
 
 function clearSessionHint(): void {
@@ -53,26 +142,58 @@ export function accountOf(body: unknown): { user: AccountUser; plan: string; sub
   const raw = data.user && typeof data.user === "object" ? data.user as Record<string, unknown> : null;
   const email = String(raw?.email ?? data.email ?? "").trim();
   if (!email && !raw?.name) return null;
-  const plan = String(data.plan ?? raw?.plan ?? "free").trim() || "free";
+  // This response supplies identity, not subscription authorization.
+  const plan = 'free';
   return {
     user: { email, name: raw?.name ? String(raw.name) : null, picture: typeof raw?.picture === "string" && /^https:\/\//.test(raw.picture) ? raw.picture : null },
     plan,
-    subscription: data.subscription === true || (data.subscription === undefined && plan !== "free"),
+    subscription: false,
   };
 }
 
-async function readAccount(): Promise<void> {
-  const readiness = fetch("/api/auth/config", { credentials: "same-origin", headers: { accept: "application/json" }, cache: "no-store" })
-    .then((response) => response.ok ? response.json() : null).then((body) => Boolean(body?.sign_in_ready)).catch(() => false);
-  if (hasSessionHint()) {
-    try {
-      const response = await fetch("/api/auth/me", { credentials: "same-origin", headers: { accept: "application/json" }, cache: "no-store" });
-      const signedIn = response.ok ? accountOf(await response.json().catch(() => null)) : null;
-      if (signedIn) { publish({ status: "signed-in", ...signedIn }); return; }
-      if (response.status === 401) clearSessionHint();
-    } catch { /* read as signed out */ }
+async function readJson(path: string): Promise<Record<string, unknown> | null> {
+  try {
+    const response = await fetch(path, { credentials: 'same-origin', headers: { accept: 'application/json' },
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) });
+    if (path === '/api/auth/me' && response.status === 401) clearSessionHint();
+    if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('application/json')) return null;
+    // This marker is added by checkoutHandoff only after site-specific
+    // production evidence and acceptance have passed the server gate.
+    if (path === '/api/pay/status' && response.headers.get('X-Shipsite-Checkout') !== 'inline-v1') return null;
+    const body: unknown = await response.json();
+    return record(body) ? body : null;
+  } catch { return null; }
+}
+
+function checkoutReturn() {
+  const values = new URLSearchParams(window.location.search).getAll('checkout');
+  return values.length === 1 ? values[0] : '';
+}
+
+async function readAccount(): Promise<Account> {
+  const status = await readJson('/api/pay/status');
+  const quotes = quotesOf(status);
+  const returned = checkoutReturn();
+  const hinted = hasSessionHint();
+  if (hinted || status?.signedIn === true || returned) {
+    const identity = accountOf(await readJson('/api/auth/me'));
+    if (identity) {
+      // Management and already-paid access stay available independently of
+      // whether the site is currently accepting new subscriptions.
+      const billing = billingOf(await readJson('/api/pay/entitlements'));
+      const waiting = !!billing && !billing.period && (billing.state === 'pending' || billing.state === 'processing' ||
+        (billing.state === 'none' && ['success', 'completed', 'paid'].includes(returned)));
+      const mayBuy = status?.signedIn === true && !!identity.user.email && !!billing && !billing.period && !waiting &&
+        !billing.subscription && (billing.state === 'none' || billing.state === 'expired');
+      return { status: 'signed-in', user: identity.user, billing, waiting,
+        subscription: billing?.subscription === true, plan: billing?.period?.plan.tier ?? 'free',
+        quotes: mayBuy ? quotes : null };
+    }
   }
-  publish({ status: "signed-out", signInReady: await readiness });
+  const config = await readJson('/api/auth/config');
+  const signInReady = config?.sign_in_ready === true;
+  return { status: 'signed-out', signInReady,
+    quotes: signInReady && !hinted && status?.signedIn === false ? quotes : null };
 }
 
 /** The account as last read (loading until the first read ends). */
@@ -82,15 +203,29 @@ export function accountNow(): Account {
 
 /** Reads the account again (after a sign-in or sign-out elsewhere on the page). */
 export function refreshAccount(): Promise<void> {
-  pending ??= readAccount().finally(() => { pending = null; });
+  if (pending) return pending;
+  const version = ++generation;
+  pending = readAccount().then(next => {
+    if (version === generation) publish(next);
+  }).catch(() => {
+    if (version === generation) publish({ status: 'signed-out', signInReady: false });
+  }).finally(() => { if (version === generation) pending = null; });
   return pending;
 }
 
 /** Ends the session: the Worker clears its cookies, the header shows Sign in again at once. The fetch marker keeps the JSON answer — this is a button that fetches, never a bare link to the API. */
 export async function signOut(): Promise<void> {
-  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", headers: { "x-requested-with": "fetch" } }).then((response) => response.body?.cancel()).catch(() => undefined);
-  clearSessionHint();
-  publish({ status: "signed-out", signInReady: true });
+  const version = ++generation;
+  publish(initial);
+  pending = (async () => {
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin',
+        headers: { 'x-requested-with': 'fetch' }, redirect: 'error', signal: AbortSignal.timeout(8000) });
+      if (response.ok) clearSessionHint();
+    } catch { /* Query the actual session below, never assume logout succeeded. */ }
+    if (version === generation) publish(await readAccount());
+  })().finally(() => { if (version === generation) pending = null; });
+  return pending;
 }
 
 /** The visitor's account, read once per page load and shared by every caller (the header, the phone menu, a paywall). */
@@ -98,13 +233,18 @@ export function useAccount(): Account {
   const account = useSyncExternalStore(
     (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     () => current,
-    () => ({ status: "loading" }) as Account,
+    () => initial,
   );
   useEffect(() => {
     if (current.status === "loading") void refreshAccount();
     const restored = (event: PageTransitionEvent) => { if (event.persisted) void refreshAccount(); };
-    window.addEventListener("pageshow", restored);
-    return () => window.removeEventListener("pageshow", restored);
+    const visible = () => { if (document.visibilityState === 'visible') void refreshAccount(); };
+    window.addEventListener('pageshow', restored);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      window.removeEventListener('pageshow', restored);
+      document.removeEventListener('visibilitychange', visible);
+    };
   }, []);
   return account;
 }
@@ -175,10 +315,20 @@ export function AccountArea(props: AccountAreaProps) {
 export function AccountAreaView({ account, layout = "menu", labels, planName, pricingHref = "/pricing/", portalHref = "/api/pay/portal", className }: AccountAreaProps & { account: Account }) {
   const words = { ...ENGLISH, ...labels };
   const [open, setOpen] = useState(false);
-  const [here, setHere] = useState("/");
+  const [here, setHere] = useState('/');
+  const [returned, setReturned] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const waiting = account.status === 'signed-in' && account.waiting === true;
+  useEffect(() => {
+    if (!waiting) return;
+    // A return can arrive before a signed provider notification. Poll only
+    // briefly, then leave a manual refresh instead of assuming payment.
+    const timers = [2500, 6500, 14000].map(delay => window.setTimeout(() => void refreshAccount(), delay));
+    return () => timers.forEach(timer => window.clearTimeout(timer));
+  }, [waiting]);
   const menuId = useId();
   const root = useRef<HTMLDivElement | null>(null);
-  useEffect(() => { setHere(`${window.location.pathname}${window.location.search}`); }, []);
+  useEffect(() => { setHere(`${window.location.pathname}${window.location.search}`); setReturned(checkoutReturn()); }, []);
   useEffect(() => {
     if (!open) return;
     const away = (event: MouseEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
@@ -200,14 +350,32 @@ export function AccountAreaView({ account, layout = "menu", labels, planName, pr
     );
   }
 
-  const { user, plan, subscription } = account;
-  const shownPlan = planName?.(plan) ?? (plan === "free" ? "Free" : plan.charAt(0).toUpperCase() + plan.slice(1));
+  const { user, billing } = account;
+  const period = billing?.period;
+  const plan = period?.plan.tier ?? 'free';
+  const shownPlan = planName?.(plan) ?? (plan === 'free' ? t.free : plan === 'solo' ? t.solo : t.pro);
+  const state = billing?.state;
+  const notice = !billing ? t.unavailable : waiting ? t.processing : state === 'failed' ? t.failed :
+    state === 'canceled' ? t.canceled : state === 'expired' ? t.expired :
+    state === 'paid' && !period ? t.noCurrentPeriod :
+    ['canceled', 'cancelled', 'failed'].includes(returned) ? t.retry : '';
   const items = (
     <>
-      <p style={look.meta}>{user.email}<br />{words.plan(shownPlan)}</p>
-      {subscription
-        ? <a href={portalHref} data-shipsite-billing-portal="true" style={look.item}>{words.manage}</a>
-        : plan === "free" ? <a href={pricingHref} style={look.item}>{words.upgrade}</a> : null}
+      <p style={look.meta}>{user.email}{billing && <><br />{words.plan(shownPlan)}</>}</p>
+      {notice && <p role="status" style={look.meta}>{notice}</p>}
+      {period && <div className="subscription-limits" style={look.meta}>
+        <p>{period.plan.interval === 'month' ? t.monthly : t.yearly} · {formatMessage(t.paidThrough, { date: new Date(period.until).toLocaleString() })}</p>
+        <p>{formatMessage(t.framesLimit, { count: period.plan.limits.framesPerBoard })}</p>
+        {(['usesPerMonth', 'savedProjects', 'copiesPerMonth'] as const).map(key => <p key={key}>
+          {t[key]}: {period.used[key] !== undefined ? `${period.used[key]} / ` : ''}{period.plan.limits[key]}
+        </p>)}
+      </div>}
+      {billing?.subscription
+        ? <a href={portalHref === '/api/pay/portal' ? portalHref : '/api/pay/portal'} rel="nofollow" data-shipsite-billing-portal="true" style={look.item}>{words.manage}</a>
+        : account.quotes && !here.startsWith('/pricing/') ? <a href={pricingHref} style={look.item}>{words.upgrade}</a> : null}
+      <button type="button" disabled={refreshing} style={look.item} onClick={() => {
+        setRefreshing(true); void refreshAccount().finally(() => setRefreshing(false));
+      }}>{refreshing ? t.checking : t.refresh}</button>
       <button type="button" data-shipsite-sign-out="true" onClick={leave} style={look.item}>{words.signOut}</button>
     </>
   );

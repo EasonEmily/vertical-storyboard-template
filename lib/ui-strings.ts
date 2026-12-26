@@ -15,6 +15,29 @@
 //
 // The site's to write and extend: the starter ships it empty.
 
+/** Subscription copy is kept separate from the free editor's UI payload. */
+export const billingWords = {
+  free: 'Free', solo: 'Solo', pro: 'Pro', soon: 'Coming soon.',
+  firstMonth: 'USD for the first month', firstYear: 'USD for the first year',
+  monthly: 'Monthly', yearly: 'Yearly',
+  newCustomer: 'Eligible new customers only. Otherwise {regular} for the first month.',
+  eligible: 'New-customer offer for your first month only.',
+  renewMonthly: 'Automatically renews at {amount} USD every month until canceled.',
+  renewYearly: 'Automatically renews at {amount} USD every year until canceled.',
+  choose: 'Choose {name} · {period}', signInChoose: 'Sign in for {name} · {period}',
+  checking: 'Checking…', refresh: 'Refresh subscription',
+  quoteError: 'We could not confirm this price and renewal schedule. Refresh your subscription and review the terms before trying again.',
+  unavailable: 'We could not confirm your subscription. Refresh to check again.',
+  processing: 'Payment is not confirmed yet. We will check again shortly. You can also refresh your subscription.',
+  failed: 'Payment failed. No new paid period was added. Check your billing details.',
+  canceled: 'Subscription canceled. No further renewals are scheduled.',
+  expired: 'Your subscription has expired.',
+  noCurrentPeriod: 'There is no current paid period. Refresh to check your subscription.',
+  retry: 'Checkout was not completed. Review the plan and price before trying again.',
+  paidThrough: 'Paid through {date}', framesLimit: 'Frames per board: {count}',
+  usesPerMonth: 'Monthly uses', savedProjects: 'Saved projects', copiesPerMonth: 'Monthly copies',
+} as const;
+
 /** Every string the site's code uses, in the primary language. */
 const primary = {
  policy:"Privacy Policy",
