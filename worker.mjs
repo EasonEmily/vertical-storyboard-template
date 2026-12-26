@@ -1,4 +1,8 @@
 import {inbox} from './backend/inbox.mjs';
+import { createSubscriptionHandler } from './backend/subscriptions.mjs';
+import siteConfig from './lib/site-config.json' with { type: 'json' };
+
+const subscriptions = createSubscriptionHandler({ publicSalesAllowed: siteConfig.publicSalesAllowed });
 // CSP script-src (CSP_SCRIPT_SRC wrangler var):
 //   unset / anything else -> no script-src of either kind (the default). The
 //                            enforced header still carries base-uri,
@@ -431,6 +435,7 @@ export default {
     if (canonical) return Response.redirect(canonical, 308);
     const url=new URL(request.url);
     if (url.pathname === "/api/_site/events" || url.pathname === "/api/_site/events/") return handleSiteEvents(request, env);
+    if (url.pathname.startsWith('/api/pay/')) return subscriptions(request, env);
     if(url.pathname.startsWith('/api/')) return inbox(request,env);
     const response = await retainedStyle(request, await env.ASSETS.fetch(request), env, ctx);
     const headers = new Headers(response.headers);
