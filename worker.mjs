@@ -37,28 +37,38 @@ const cspManifestCache = new WeakMap();
 // header leaves out allows everything already; with default-src only, the
 // directive is spelled out from it. Must stay a superset of what
 // shared/measurement-csp.ts reads on the live page.
+const PLAUSIBLE_ORIGIN = "https://plausible.shipsolo.io";
 const MEASUREMENT_SCRIPT_HOSTS = [
   "https://www.googletagmanager.com", "https://*.googletagmanager.com",
   "https://www.google-analytics.com", "https://*.google-analytics.com",
   "https://www.clarity.ms", "https://*.clarity.ms",
   "https://static.cloudflareinsights.com",
   "https://plausible.io",
-  "https://plausible.shipsolo.io",
+  PLAUSIBLE_ORIGIN,
 ];
 const MEASUREMENT_CONNECT_HOSTS = [
+  // Plausible reports events to the same origin as its script host.
   ...MEASUREMENT_SCRIPT_HOSTS,
   "https://*.analytics.google.com", "https://www.google.com",
   "https://cloudflareinsights.com",
-  // Plausible reports events to the same origin as its script host.
-  "https://plausible.shipsolo.io",
 ];
 
 /** `policy` with the measurement hosts (plus `extraHosts`: the site's own Plausible and ad hosts from csp.json) in its connect-src and script-src. */
-export function withMeasurementHosts(policy, extraHosts = []) {
+export function withMeasurementHosts(policy, extraHosts = [], production = true) {
   const parts = String(policy ?? "").split(";").map((part) => part.trim()).filter(Boolean);
   const named = (name) => parts.findIndex((part) => part.split(/\s+/)[0].toLowerCase() === name);
   const fallback = named("default-src");
-  for (const [directive, hosts] of [["connect-src", MEASUREMENT_CONNECT_HOSTS], ["script-src", MEASUREMENT_SCRIPT_HOSTS]]) {
+  const manifestHosts = extraHosts.filter((host) => /^https:\/\/[a-z0-9*.-]+$/i.test(String(host)));
+  const directives = [
+    ["connect-src", [...MEASUREMENT_CONNECT_HOSTS, ...manifestHosts]],
+    ["script-src", [...MEASUREMENT_SCRIPT_HOSTS, ...manifestHosts]],
+  ];
+  // An explicit script-src-elem overrides script-src for dynamically inserted
+  // scripts. Keep its narrower allowlist and never create an override.
+  if (production && named("script-src-elem") >= 0) {
+    directives.push(["script-src-elem", [PLAUSIBLE_ORIGIN]]);
+  }
+  for (const [directive, hosts] of directives) {
     let at = named(directive);
     if (at < 0) {
       if (fallback < 0) continue;
@@ -68,7 +78,7 @@ export function withMeasurementHosts(policy, extraHosts = []) {
     const [name, ...sources] = parts[at].split(/\s+/);
     const kept = sources.filter((source) => source.toLowerCase() !== "'none'");
     const have = new Set(kept.map((source) => source.toLowerCase()));
-    const added = [...hosts, ...extraHosts.filter((host) => /^https:\/\/[a-z0-9*.-]+$/i.test(String(host)))].filter((host) => !have.has(host.toLowerCase()) && have.add(host.toLowerCase()));
+    const added = hosts.filter((host) => !have.has(host.toLowerCase()) && have.add(host.toLowerCase()));
     if (!added.length && kept.length === sources.length) continue;
     parts[at] = [name, ...(kept.length || added.length ? [...kept, ...added] : ["'none'"])].join(" ");
   }
@@ -475,9 +485,9 @@ export default {
       }
     }
     const policy = headers.get("Content-Security-Policy") ?? "";
-    if (/(^|;)\s*(connect-src|script-src|default-src)\s/i.test(policy) && (headers.get("Content-Type") ?? "").toLowerCase().includes("text/html")) {
+    if (/(^|;)\s*(connect-src|script-src(?:-elem)?|default-src)(?=\s|;|$)/i.test(policy) && (headers.get("Content-Type") ?? "").toLowerCase().includes("text/html")) {
       const manifest = await loadCspManifest(env, request.url);
-      headers.set("Content-Security-Policy", withMeasurementHosts(policy, Array.isArray(manifest?.hosts) ? manifest.hosts : []));
+      headers.set("Content-Security-Policy", withMeasurementHosts(policy, Array.isArray(manifest?.hosts) ? manifest.hosts : [], env.SHIPSITE_ENVIRONMENT === "production"));
     }
     const status = permanentRedirectStatus(response.status);
     return new Response(response.body, { status, statusText: status === response.status ? response.statusText : "Permanent Redirect", headers });
