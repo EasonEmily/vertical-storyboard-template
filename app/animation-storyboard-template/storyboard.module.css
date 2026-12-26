@@ -1,0 +1,295 @@
+.hero {
+  row-gap: var(--space-2xs);
+  padding-block-end: var(--ss-group);
+}
+
+.hero :global(.ss-hero-head) h1 {
+  margin-block-end: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-s);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.hero :global(.editor) {
+  padding: clamp(0.625rem, 2vw, 1.5rem);
+}
+
+.hero :global(.frames[data-count]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 22rem));
+  justify-content: center;
+  align-items: start;
+  gap: var(--space-s);
+  margin: var(--space-s) 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.hero :global(.frames[data-count='2']) {
+  grid-template-columns: repeat(2, minmax(0, 22rem));
+}
+
+.hero :global(.shot) {
+  display: grid;
+  grid-template-columns: clamp(4.5rem, 29%, 5.5rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: none;
+  padding: 0.625rem 0.75rem 0.875rem;
+  background: var(--surface-alt);
+  border-radius: var(--radius);
+}
+
+.hero :global(.number),
+.hero :global(.note),
+.hero :global(.remove),
+.hero :global(.shot [role='alert']) {
+  grid-column: 1 / -1;
+}
+
+.hero :global(.number) {
+  grid-row: 1;
+  border-bottom: 1px solid var(--line);
+}
+
+.hero :global(.moves) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.hero :global(.photo) {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  width: 100%;
+  margin: 0;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
+.hero :global(.photo span) {
+  padding: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.hero :global(.photo img + span) {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+}
+
+.hero :global(.note) {
+  display: block;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.hero :global(.note[data-field='time']) {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.hero :global(.note[data-field='hold']) {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.hero :global(.editor .note input),
+.hero :global(.editor .note textarea) {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  background: white;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.hero :global(.editor .note textarea) {
+  height: auto;
+  min-height: 4.125rem;
+  resize: vertical;
+}
+
+.hero :global(.note input::placeholder),
+.hero :global(.note textarea::placeholder) {
+  color: #526d65;
+  opacity: 1;
+}
+
+.hero :global(.editor progress) {
+  margin-top: var(--space-xs);
+}
+
+.hero :global(.board-example) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s-m);
+  margin-top: var(--space-s);
+  padding: var(--space-s-m);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+
+.exampleIntro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s-m);
+  min-width: 0;
+}
+
+.exampleIntro h2 {
+  font-size: var(--step-1);
+}
+
+.exampleIntro p {
+  max-width: 56ch;
+  margin: 0.375rem 0 0;
+}
+
+.strip {
+  flex: none;
+  width: 10.5rem;
+  max-width: 100%;
+  height: auto;
+}
+
+.hero :global(.board-example button) {
+  flex: none;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.hero :global(.board-example button:hover) {
+  background: #c1eedc;
+}
+
+.guide {
+  padding-block-start: var(--space-s);
+}
+
+@media (max-width: 52rem) {
+  .hero :global(.frames[data-count]) {
+    grid-template-columns: minmax(0, 32rem);
+    gap: var(--space-xs);
+    margin-block: var(--space-xs);
+  }
+
+  .hero :global(.board-example) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 36rem) {
+  .hero {
+    padding-block-start: var(--space-xs);
+  }
+
+  .hint {
+    margin-bottom: var(--space-xs);
+    line-height: 1.35;
+  }
+
+  .hero :global(.editor .tools) {
+    gap: 0.25rem 0.625rem;
+  }
+
+  .hero :global(.shot) {
+    gap: 0.5rem 0.625rem;
+    padding: 0.5rem 0.625rem 0.75rem;
+  }
+
+  .hero :global(.editor .finish .ss-action),
+  .hero :global(.board-example button) {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .exampleIntro {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-xs);
+  }
+}
+
+@media print {
+  .page :global(.editor) {
+    border: 0;
+    container-type: normal;
+  }
+
+  .page :global(.proof img) {
+    break-inside: avoid;
+  }
+
+  .page:not(:has(:global(.proof))) {
+    background: white;
+  }
+
+  .page :global([data-chrome]),
+  .page :global(.skip-link),
+  .page :global(.ss-section),
+  .page :global(.board-example),
+  .page :global(.tools),
+  .page :global(.finish),
+  .page :global(.editor button),
+  .page :global(.photo span),
+  .page :global(.photo svg),
+  .page :global(.receipt),
+  .hint {
+    display: none;
+  }
+
+  .hero :global(.frames[data-count]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4mm;
+  }
+
+  .hero :global(.frames[data-count='2']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero :global(.shot) {
+    display: block;
+    break-inside: avoid;
+    background: white;
+  }
+
+  .hero :global(.photo) {
+    width: 27mm;
+    margin: 3mm auto;
+    border: 1pt solid currentColor;
+  }
+
+  .hero :global(.editor .note input),
+  .hero :global(.editor .note textarea) {
+    field-sizing: content;
+    height: auto;
+    min-height: 1.5em;
+    border: 0;
+    padding: 0;
+    font-size: 10pt;
+    resize: none;
+  }
+
+  .hero :global(.note input::placeholder),
+  .hero :global(.note textarea::placeholder) {
+    color: transparent;
+  }
+}

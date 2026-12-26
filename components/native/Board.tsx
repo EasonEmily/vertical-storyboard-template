@@ -1,26 +1,50 @@
 'use client';
-import {useState,useRef,useEffect} from 'react';
+import {useState,useRef,useEffect,type ChangeEvent,type ReactNode} from 'react';
 import {ToolFrame,PrimaryAction} from '@/components/Layout';
 import type {UiStrings} from '@/lib/ui-strings';
 import {compose,readPhoto,type Shot} from './paper';
 
-type Sheet={frames:number;paper:string;shots:Shot[]};
+type BoardShot=Shot & {fields?:Record<string,string>};
+type Sheet={frames:number;paper:string;shots:BoardShot[]};
+type NoteTemplate={
+ fields:readonly {name:string;label:string;placeholder:string;rows?:number}[];
+ example:{frames:readonly Record<string,string>[];preview:ReactNode;label:string;confirm:string};
+};
 const fresh=(notes:readonly string[]=[]):Sheet=>({frames:3,paper:'A4',shots:Array.from({length:6},(_,id)=>({id,note:notes[id]??''}))});
-export function Board({ui,initialNotes}:{ui:UiStrings;initialNotes?:readonly string[]}){
+export function Board({ui,initialNotes,noteTemplate}:{ui:UiStrings;initialNotes?:readonly string[];noteTemplate?:NoteTemplate}){
  const [board,set]=useState(()=>fresh(initialNotes)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
  const [moving,move]=useState<number>(), [badPhoto,bad]=useState<number>(),[loading,load]=useState<number>();
  const [state,status]=useState<'idle'|'working'|'success'|'error'>('idle');
  const [progress,report]=useState(0), [open,show]=useState(false);
  const [result,save]=useState<{sheet:Sheet;pages:string[];url:string}>();
  const preview=useRef<HTMLDivElement>(null);
+ const editorFields=useRef<HTMLFieldSetElement>(null);
  const {shots,frames,paper}=board, visible=shots.slice(0,frames);
- const filled=visible.some(s=>s.image||s.note.trim());
+ // Derive printable notes from the same snapshot as the visible controls and undo history.
+ const printable=noteTemplate?visible.map(shot=>({
+  ...shot,
+  note:noteTemplate.fields.map(({name,label})=>{
+   const value=shot.fields?.[name];
+   return value?.trim()?`${label}: ${value}`:'';
+  }).filter(Boolean).join('\n'),
+ })):visible;
+ const filled=printable.some(s=>s.image||s.note.trim());
  const busy=state==='working'||loading!==undefined;
  useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result]);
  function change(next:Sheet,history=[...past.slice(-79),board],undo:Sheet[]=[]){
    set(next);back(history);ahead(undo);move(undefined);bad(undefined);status('idle');show(false);
  }
- function patch(i:number,values:Partial<Shot>){change({...board,shots:shots.map((s,j)=>j===i?{...s,...values}:s)})}
+ function patch(i:number,values:Partial<BoardShot>){change({...board,shots:shots.map((s,j)=>j===i?{...s,...values}:s)})}
+ function applyExample(){
+  if(!noteTemplate||busy)return;
+  const example=noteTemplate.example;
+  const hasEdits=shots.some(s=>s.image||s.note||Object.values(s.fields??{}).some(Boolean));
+  if((hasEdits||frames!==example.frames.length)&&!window.confirm(example.confirm))return;
+  change({...board,frames:example.frames.length,shots:shots.map((s,i)=>
+   example.frames[i]?{...s,fields:{...example.frames[i]}}:s
+  )});
+  requestAnimationFrame(()=>editorFields.current?.querySelector<HTMLElement>('.note input, .note textarea')?.focus());
+ }
  function swap(i:number,j:number){const next=[...shots];[next[i],next[j]]=[next[j],next[i]];change({...board,shots:next})}
  async function photo(i:number,file:File){
   load(i);bad(undefined);
@@ -33,7 +57,7 @@ export function Board({ui,initialNotes}:{ui:UiStrings;initialNotes?:readonly str
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
     let current=result;
     if(!current||current.sheet!==board){
-     const {pages,blob}=await compose(visible,ui,report,paper);
+     const {pages,blob}=await compose(printable,ui,report,paper);
      current={sheet:board,pages,url:URL.createObjectURL(blob)};save(current);
     }
     status('success');
@@ -43,7 +67,7 @@ export function Board({ui,initialNotes}:{ui:UiStrings;initialNotes?:readonly str
  }
  return <div data-tool="board" data-capability="board" data-operation="board">
   <ToolFrame id="board" label={ui.board} className="editor" state={state} error="pdf_failed">
-   <fieldset disabled={busy}>
+   <fieldset ref={editorFields} disabled={busy}>
    <div className="tools">
     <label>{ui.frames}<select data-tool-input="frames" name="frames" value={frames} onChange={e=>change({...board,frames:+e.target.value})}>{[3,2,6].map(n=><option key={n}>{n}</option>)}</select></label>
     <label>{ui.paper}<select data-tool-input="paper" name="paper" value={paper} onChange={e=>change({...board,paper:e.target.value})}><option>A4</option><option>Letter</option></select></label>
@@ -60,7 +84,18 @@ export function Board({ui,initialNotes}:{ui:UiStrings;initialNotes?:readonly str
       <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${ui.image} ${i+1}`} name="image" data-tool-input={i===0?'image':undefined} onChange={e=>{const f=e.target.files?.[0];if(f)void photo(i,f);e.target.value=''}}/>
      </label>
      {badPhoto===i&&<p role="alert">{ui.photoError}</p>}
-     <label className="note">{ui.notes}<textarea aria-label={`${ui.notes} ${i+1}`} rows={2} name="notes" data-tool-input={i===0?'notes':undefined} value={shot.note} onChange={e=>patch(i,{note:e.target.value})}/></label>
+     {noteTemplate?noteTemplate.fields.map(({name,label,placeholder,rows})=>{
+      const control={
+       name,placeholder,
+       'aria-label':`${label} — ${ui.shot} ${i+1}`,
+       'data-tool-input':i===0?name:undefined,
+       value:shot.fields?.[name]??'',
+       onChange:(e:ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>patch(i,{fields:{...shot.fields,[name]:e.target.value}}),
+      };
+      return <label className="note" data-field={name} key={name}>{label}
+       {rows?<textarea {...control} rows={rows}/>:<input {...control} type="text"/>}
+      </label>;
+     }):<label className="note">{ui.notes}<textarea aria-label={`${ui.notes} ${i+1}`} rows={2} name="notes" data-tool-input={i===0?'notes':undefined} value={shot.note} onChange={e=>patch(i,{note:e.target.value})}/></label>}
      {shot.image&&<button className="remove" onClick={()=>patch(i,{image:undefined,filename:undefined})}>{ui.remove}</button>}
     </div>)}
    </div>
@@ -77,5 +112,9 @@ export function Board({ui,initialNotes}:{ui:UiStrings;initialNotes?:readonly str
    </div>
    {open&&result&&<div className="proof" ref={preview}><style>{`@page{size:${result.sheet.paper} landscape;margin:0}`}</style>{result.pages.map((src,i)=><img key={i} src={src} alt={`${ui.page} ${i+1}`}/>)}</div>}
   </ToolFrame>
+  {noteTemplate&&<div className="board-example">
+   {noteTemplate.example.preview}
+   <button type="button" className="ss-secondary" disabled={busy} onClick={applyExample}>{noteTemplate.example.label}</button>
+  </div>}
  </div>
 }
