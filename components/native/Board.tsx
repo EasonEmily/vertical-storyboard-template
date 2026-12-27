@@ -7,11 +7,34 @@ import {compose,readPhoto} from './paper';
 import {ReviewFields,ReviewPrintSheet,reviewExample,reviewForPrint,type ReviewShot} from './TikTokReview';
 import styles from './tiktok-review.module.css';
 
-type Sheet={frames:number;paper:string;shots:ReviewShot[]};
+type DialogueShot=ReviewShot&{position?:string;gaze?:string;line?:string};
+export type DialogueCue={position:string;gaze:string;line:string};
+type Sheet={frames:number;paper:string;shots:DialogueShot[]};
 const fresh=(notes:readonly string[]=[],frames=3):Sheet=>({frames,paper:'A4',shots:Array.from({length:6},(_,id)=>({id,note:notes[id]??''}))});
-export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok'}){
+const dialogueFallback:readonly DialogueCue[]=[
+ {position:'Alex sits on screen left at the cafe table.',gaze:'Looks toward screen right, the same direction as the reverse.',line:'Alex: Did you lock the gate?'},
+ {position:'Blair sits on screen right, across from Alex.',gaze:'Looks toward screen right, the same direction as the reverse.',line:'Blair: I thought you had the key.'},
+];
+function withDialogue(example?:readonly DialogueCue[]):Sheet{
+ const cues=example?.length?example:dialogueFallback;
+ const next=fresh([],Math.min(6,Math.max(2,cues.length)));
+ next.shots=next.shots.map((shot,index)=>({...shot,...(cues[index]??{})}));
+ return next;
+}
+function dialogueForPrint(shot:DialogueShot){
+ return {id:shot.id,image:shot.image,filename:shot.filename,note:`Position: ${shot.position??''}\nGaze: ${shot.gaze??''}\nDialogue: ${shot.line??''}`};
+}
+function DialogueFields({shot,number,onChange}:{shot:DialogueShot;number:number;onChange:(values:Partial<DialogueShot>)=>void}){
+ return <div className="dialogue-fields">
+  <label className="note">Character position<textarea aria-label={`Character position, shot ${number}`} rows={2} name={`position-${number}`} data-field="position" data-tool-input={number===1?'position':undefined} value={shot.position??''} onChange={e=>onChange({position:e.target.value})}/></label>
+  <label className="note">Gaze direction<textarea aria-label={`Gaze direction, shot ${number}`} rows={2} name={`gaze-${number}`} data-field="gaze" value={shot.gaze??''} onChange={e=>onChange({gaze:e.target.value})}/></label>
+  <label className="note">Dialogue<textarea aria-label={`Dialogue, shot ${number}`} rows={2} name={`dialogue-${number}`} data-field="dialogue" value={shot.line??''} onChange={e=>onChange({line:e.target.value})}/></label>
+ </div>;
+}
+export function Board({ui,initialNotes,mode,dialogueExample,exampleHint}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok'|'dialogue';dialogueExample?:readonly DialogueCue[];exampleHint?:string}){
  const tiktok=mode==='tiktok';
- const [board,set]=useState(()=>fresh(initialNotes,tiktok?2:3)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
+ const dialogue=mode==='dialogue';
+ const [board,set]=useState(()=>dialogue?withDialogue(dialogueExample):fresh(initialNotes,tiktok?2:3)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
  const [moving,move]=useState<number>(), [badPhoto,bad]=useState<number>(),[loading,load]=useState<number>();
  const [state,status]=useState<'idle'|'working'|'success'|'error'>('idle');
  const [progress,report]=useState(0), [open,show]=useState(false);
@@ -19,7 +42,7 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
  const preview=useRef<HTMLDivElement>(null);
  const inputs=useRef<HTMLFieldSetElement>(null);
  const {shots,frames,paper}=board, visible=shots.slice(0,frames);
- const filled=visible.some(s=>s.image||s.note.trim()||(tiktok&&(s.moveTo?.trim()||s.recheck?.trim())));
+ const filled=visible.some(s=>s.image||s.note.trim()||(tiktok&&(s.moveTo?.trim()||s.recheck?.trim()))||(dialogue&&(s.position?.trim()||s.gaze?.trim()||s.line?.trim())));
  const busy=state==='working'||loading!==undefined;
  const ready=result&&result.sheet===board&&result.tiktok===tiktok&&(!tiktok||loading===undefined)?result:undefined;
  useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result]);
@@ -34,6 +57,13 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
   const next=fresh([],2);
   next.paper=paper;
   next.shots.splice(0,2,...reviewExample());
+  change(next);
+  requestAnimationFrame(()=>inputs.current?.querySelector('textarea')?.focus());
+ }
+ function loadDialogueExample(){
+  if(!dialogue||busy)return;
+  const next=withDialogue(dialogueExample);
+  next.paper=paper;
   change(next);
   requestAnimationFrame(()=>inputs.current?.querySelector('textarea')?.focus());
  }
@@ -60,8 +90,8 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
     let current=ready;
     if(!current){
-     const printShots=tiktok?visible.map(reviewForPrint):visible;
-     const {pages,blob}=await compose(printShots,ui,report,paper);
+     const printShots=tiktok?visible.map(reviewForPrint):dialogue?visible.map(dialogueForPrint):visible;
+     const {pages,blob}=await compose(printShots,ui,report,paper,dialogue);
      current={sheet:board,tiktok,pages,url:URL.createObjectURL(blob)};save(current);
     }
     status('success');
@@ -69,15 +99,15 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
     else{show(true);requestAnimationFrame(()=>preview.current?.scrollIntoView({block:'start'}))}
    }catch{status('error')}
  }
- return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok?'true':undefined}>
+ return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok||dialogue?'true':undefined} data-mode={dialogue?'dialogue':undefined}>
   <ToolFrame id="board" label={ui.board} className="editor" state={state} error="pdf_failed">
-   <fieldset ref={inputs} disabled={busy}>
+   <fieldset ref={inputs} disabled={busy} aria-describedby={dialogue&&!ready&&exampleHint?'dialogue-example-note':undefined}>
    <div className="tools">
     <label>{ui.frames}<select data-tool-input="frames" name="frames" value={frames} onChange={e=>change({...board,frames:+e.target.value})}>{[3,2,6].map(n=><option key={n}>{n}</option>)}</select></label>
     <label>{ui.paper}<select data-tool-input="paper" name="paper" value={paper} onChange={e=>change({...board,paper:e.target.value})}><option>A4</option><option>Letter</option></select></label>
     <div className="history"><button disabled={!past.length} onClick={()=>change(past[past.length-1],past.slice(0,-1),[board,...future])}>{ui.undo}</button><button disabled={!future.length} onClick={()=>change(future[0],[...past,board],future.slice(1))}>{ui.redo}</button></div>
    </div>
-   <div className="frames" data-count={frames}>
+   <div className="frames" data-count={frames} {...(dialogue?{id:'dialogue-example','data-example':'two-person-reverse'}:{})}>
     {visible.map((shot,i)=><div className="shot" key={shot.id} data-shot={i+1}>
      <div className="number"><strong>{ui.shot} {i+1}</strong><button aria-expanded={moving===i} onClick={()=>move(moving===i?undefined:i)}>{ui.move}</button>
       {moving===i&&<div className="moves"><button disabled={!i} onClick={()=>swap(i,i-1)}>{ui.earlier}</button><button disabled={i===frames-1} onClick={()=>swap(i,i+1)}>{ui.later}</button></div>}
@@ -88,7 +118,7 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
       <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={tiktok?`${shot.image?'Replace':'Add'} post preview screenshot — Shot ${i+1}`:`${ui.image} ${i+1}`} name="image" data-tool-input={i===0?'image':undefined} onChange={e=>{const f=e.target.files?.[0];if(f)void photo(i,f);e.target.value=''}}/>
      </label>
      {badPhoto===i&&<p role="alert">{ui.photoError}</p>}
-     {tiktok?<ReviewFields shot={shot} number={i+1} onChange={values=>patch(i,values)}/>:<label className="note">{ui.notes}<textarea aria-label={`${ui.notes} ${i+1}`} rows={2} name="notes" data-tool-input={i===0?'notes':undefined} value={shot.note} onChange={e=>patch(i,{note:e.target.value})}/></label>}
+     {tiktok?<ReviewFields shot={shot} number={i+1} onChange={values=>patch(i,values)}/>:dialogue?<DialogueFields shot={shot} number={i+1} onChange={values=>patch(i,values)}/>:<label className="note">{ui.notes}<textarea aria-label={`${ui.notes} ${i+1}`} rows={2} name="notes" data-tool-input={i===0?'notes':undefined} value={shot.note} onChange={e=>patch(i,{note:e.target.value})}/></label>}
      {shot.image&&<button className="remove" onClick={()=>patch(i,{image:undefined,filename:undefined})}>{ui.remove}</button>}
     </div>)}
    </div>
@@ -96,12 +126,16 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
    <div className="finish">
     <PrimaryAction data-tool-run="board" aria-disabled={busy} onClick={()=>output(true)}>{state==='working'?ui.generating:loading!==undefined?ui.reading:filled?ui.filled:ui.blank}</PrimaryAction>
     <button disabled={busy} onClick={()=>open?show(false):output(false)}>{open?ui.close:ui.preview}</button>
-    {filled&&<button disabled={busy} onClick={()=>change(fresh([],tiktok?2:3))}>{ui.reset}</button>}
+    {filled&&<button disabled={busy} onClick={()=>change(fresh([],(dialogue||tiktok)?2:3))}>{ui.reset}</button>}
    </div>
    {state==='working'&&<progress value={progress} max={frames} aria-label={ui.generating}/>}
    {state==='error'&&<p role="alert">{ui.exportError}</p>}
    <div data-tool-output="board" aria-live="polite">
     {ready&&<div className="receipt" data-state="result">{ui.ready}: {frames} {ui.frames}, {paper} <button disabled={busy} onClick={()=>void printSheet()}>{ui.print}</button></div>}
+    {dialogue&&!ready&&<div className="dialogue-example" data-state="empty">
+     {exampleHint?<p id="dialogue-example-note">{exampleHint}</p>:null}
+     {!filled&&<button type="button" disabled={busy} onClick={loadDialogueExample}>Load the reverse-shot example</button>}
+    </div>}
    </div>
    {open&&ready&&<div className="proof" ref={preview}><style>{`@page{size:${ready.sheet.paper} landscape;margin:0}`}</style>{ready.pages.map((src,i)=><img key={i} src={src} alt={`${ui.page} ${i+1}`}/>)}</div>}
    {tiktok&&<div className={styles.example} data-shipsite-sample="">

@@ -23,9 +23,11 @@ function wrap(c:CanvasRenderingContext2D,text:string,max:number){
  }
  return lines;
 }
-export async function compose(shots:Shot[],ui:UiStrings,progress:(n:number)=>void,paper="A4"){
- const {PDFDocument}=await import('pdf-lib');
+export async function compose(shots:Shot[],ui:UiStrings,progress:(n:number)=>void,paper="A4",embedText=false){
+ const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');
  const pdf=await PDFDocument.create();
+ const font=embedText?await pdf.embedFont(StandardFonts.Helvetica).catch(()=>undefined):undefined;
+ if(embedText){try{pdf.setSubject(shots.map((shot,i)=>`Shot ${i+1}: ${shot.note}`).join(' | ').replace(/[^\x20-\x7e]/g,' ').slice(0,3500))}catch{/* The page image still carries the notes. */}}
  const pages:string[]=[];
  const canvas=document.createElement('canvas');canvas.width=1650;canvas.height=1275;
  const c=canvas.getContext('2d')!;
@@ -34,7 +36,18 @@ export async function compose(shots:Shot[],ui:UiStrings,progress:(n:number)=>voi
  function begin(){c.fillStyle='white';c.fillRect(0,0,1650,1275);title(ui.board,72,90,44);title(`${ui.page} ${pages.length+1}`,1420,90)}
  async function save(){
   const url=canvas.toDataURL('image/jpeg',.94);
-  const jpeg=await pdf.embedJpg(url);const a4=paper==="A4",height=a4?595.28:612,width=height*1650/1275,pw=a4?841.89:792;pdf.addPage([pw,height]).drawImage(jpeg,{x:(pw-width)/2,y:0,width,height});pages.push(url);
+  const jpeg=await pdf.embedJpg(url);const a4=paper==="A4",height=a4?595.28:612,width=height*1650/1275,pw=a4?841.89:792;
+  const page=pdf.addPage([pw,height]);
+  page.drawImage(jpeg,{x:(pw-width)/2,y:0,width,height});
+  if(embedText&&font&&pages.length===0){
+   const lines=shots.flatMap((shot,i)=>[`Shot ${i+1}`,...shot.note.split(/\r?\n/)]);
+   for(const line of lines){
+    const clean=line.replace(/[^\x20-\x7e]/g,' ').replace(/\s+/g,' ').trim();
+    if(!clean)continue;
+    try{page.drawText(clean,{x:8,y:height-18,size:10,font,color:rgb(1,1,1)})}catch{/* The storyboard image still prints. */}
+   }
+  }
+  pages.push(url);
   await new Promise(r=>setTimeout(r,0));
  }
  const extra:{n:number,lines:string[]}[]=[];
