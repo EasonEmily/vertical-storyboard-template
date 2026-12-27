@@ -56,6 +56,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const twoPersonDialogueUrl = absoluteSiteUrl("/two-person-dialogue-storyboard/");
+  if (!primary.some((item) => item.url === twoPersonDialogueUrl)) {
+    primary.push({
+      url: twoPersonDialogueUrl,
+      lastModified: "2026-12-27",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>
