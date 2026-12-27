@@ -166,6 +166,9 @@ export default function PracticePage() {
             <p>
               For a two-cell 9:16 shot pair, open the <a className={styles.editorLink} href="/2-frame-vertical-storyboard-template/">2 frame vertical storyboard template</a>.
             </p>
+            <p>
+              When the same story jumps between two places, <a className={styles.editorLink} href="/printable-storyboard-template/">shoot together by location, then restore the story by shot number</a>.
+            </p>
             <section aria-labelledby="match-heading">
               <h2 id="match-heading">How both cuts stay matched</h2>
               <figure className={styles.figure}>
