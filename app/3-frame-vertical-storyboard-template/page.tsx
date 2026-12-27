@@ -175,7 +175,7 @@ export default function PracticePage() {
                 </figcaption>
               </figure>
             </section>
-            <section aria-labelledby="use-heading">
+            <section aria-labelledby="use-heading" id="practice-tool">
               <h2 id="use-heading">Use this sheet on its own</h2>
               <ol className={styles.steps}>
                 <li>Pick one subject and one move that continues through all three frames. Sketch only what the camera sees inside each 9:16 frame. Screen left and screen right mean the camera’s left and right.</li>
@@ -225,6 +225,41 @@ export default function PracticePage() {
               Thick cross: subject anchor. Edge ticks: midpoints for exit and entry. Dashed lines: thirds. Keep the motion arrow’s direction across the cut. Left and right are the camera’s.
             </p>
           </article>
+          <div className={styles.sixGuide}>
+            <section aria-labelledby="six-frame-heading">
+              <h2 id="six-frame-heading">Plan a 6 frame vertical storyboard template in two passes</h2>
+              <p>
+                This three-frame practice sheet is for practicing action and picture alignment. Sketch one move across three empty 9:16 frames and mark how the picture matches at each cut. A 6 frame vertical storyboard template is a shooting script for a more complete shot sequence: six 9:16 shots, planned as two groups of three. It is not a six-frame editor, and this page does not download six frames on one sheet.
+              </p>
+              <p>
+                Fill the sheet twice. Frames 1-3 are the first pass. Frames 4-6 are the second pass. Each group has a start action, a process, and a result. When a pass is filled, use the <a className={styles.editorLink} href="#practice-tool">free three-frame editor and download</a>: Print practice sheet, or the storyboard editor for a numbered three-frame PDF. Run that once for frames 1-3 and again for frames 4-6. The doorway paper-star example below is ready to copy into the frames and the cut boxes. It is separate from the lantern pass above.
+              </p>
+              <h3>Frames 1-3</h3>
+              <p>First pass: draw shot 1 in frame 1, shot 2 in frame 2, and shot 3 in frame 3. Print or download this pass before you clear the sheet.</p>
+              <ul className={styles.steps}>
+                <li><strong>Start action, frame 1:</strong> Hands enter from the bottom of a portrait doorway shot, holding a paper star on a string. Subject anchor: the star, lower third, screen center. Motion has not started.</li>
+                <li><strong>Process, frame 2:</strong> The hands lift the star toward a hook at the top center. The star crosses the center cross. Exit and entry: the hands stay in frame, and the hook is the target at the top edge. Motion direction: up.</li>
+                <li><strong>Result, frame 3:</strong> The star hangs on the hook, upper third, screen center. The hands leave through the bottom. Motion stops. Write this end position down. Frame 4 has to start the star on that same screen spot.</li>
+              </ul>
+              <p>Cut 1→2 is start action into process. Subject anchor: star moving from the lower third to the center. Exit and entry: hands stay in, star moves toward the top hook. Motion direction: up. Cut 2→3 is process into result. Subject anchor: star at the upper third, screen center. Exit and entry: hands leave the bottom, star stays on the hook. Motion direction: up, then stop.</p>
+              <h3>Frames 4-6</h3>
+              <p>Second pass: clear the notes, or use a second print. Sheet frame 1 is now frame 4, sheet frame 2 is frame 5, and sheet frame 3 is frame 6. Do not add cells to this sheet.</p>
+              <ul className={styles.steps}>
+                <li><strong>Start action, frame 4:</strong> The same star is still at the upper third, screen center, where frame 3 ended. A second person enters from the bottom, face first, eyes aimed at the star. This is the join between the two groups.</li>
+                <li><strong>Process, frame 5:</strong> That person tilts up. The star stays on the frame 3 anchor. Exit and entry: the chin rises from the lower third toward center. Motion direction: eyes traveling up.</li>
+                <li><strong>Result, frame 6:</strong> The eyes meet the star near the upper third. Motion stops. That look is the end of the six-frame sequence.</li>
+              </ul>
+              <p>Cut 1→2 is frame 4 start action into frame 5 process. Subject anchor: star held at the matched upper-third spot while the eyes enter. Exit and entry: face enters from the bottom, star does not move. Motion direction: up. Cut 2→3 is frame 5 process into frame 6 result. Subject anchor: eyes meeting the star. Exit and entry: chin settles, star stays. Motion direction: up, then stop.</p>
+              <h3>How frame 3 joins frame 4</h3>
+              <p>Frame 3 ends on a still star, upper third, screen center. Frame 4 begins on that same star and that same screen position, then brings the face in from the bottom. Frames 4-6 do not hang the star again. The motion arrow stays up. Left and right stay the camera left and right, the same rule as the alignment practice above.</p>
+            </section>
+            <section aria-labelledby="six-frame-faq">
+              <h2 id="six-frame-faq">Why can this three-frame practice sheet help you plan a six-frame vertical storyboard?</h2>
+              <p>
+                A six-frame vertical storyboard is the same alignment job twice. Frames 1-3 are a start action, a process, and a result. Frames 4-6 are the next start action, process, and result. This sheet already asks you to mark the subject anchor, the exit and entry, and the motion direction across two cuts, which is what each group needs. It does not edit six frames at once, and it does not download six frames as one file. Go back to the <a className={styles.editorLink} href="#practice-tool">free three-frame editor and download</a> and use it twice: edit and download frames 1-3, then edit and download frames 4-6. Print practice sheet saves this paper. Open the storyboard editor if you want a numbered three-frame PDF. Copy the end position of frame 3 into the start of the second pass.
+              </p>
+            </section>
+          </div>
         </main>
         <SiteFooter config={siteConfig} />
       </body>
