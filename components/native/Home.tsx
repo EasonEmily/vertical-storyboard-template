@@ -14,6 +14,6 @@ export default function Home(props:NativeRouteProps){
  <HeroTool title={content.h1} intro={inline(content.heroText)}><Board ui={ui}/></HeroTool>
  {content.sections.map((s,i)=> <div key={s.id}>
  {i===content.sections.length-1 && content.faq?.length ? <Section title={ui.faq}><Faq items={content.faq.map(q=>({...q,answer:inline(q.answer)}))}/></Section>:null}
- <Section title={s.title} id={s.id}><p>{inline(s.body)}</p>{practiceEntry(s.body)}{s.items&&<Points items={s.items.map(point)}/>}{s.steps&&<Points items={s.steps.map(point)} ordered/>}{i===content.sections.length-1&&<a href="#board" className="return">{ui.start}</a>}</Section></div>)}
+ <Section title={s.title} id={s.id}><p>{inline(s.body)}</p>{practiceEntry(s.body)}{s.id==='board-or-shot-list'&&<p>When one story jumps between two places, <a href="/printable-storyboard-template/">shoot together by location, then restore the story by shot number</a>.</p>}{s.items&&<Points items={s.items.map(point)}/>}{s.steps&&<Points items={s.steps.map(point)} ordered/>}{i===content.sections.length-1&&<a href="#board" className="return">{ui.start}</a>}</Section></div>)}
  </main><SiteFooter {...props}/></>
 }

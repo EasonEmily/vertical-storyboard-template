@@ -288,6 +288,30 @@
   font-size: 0.92rem;
 }
 
+.sixGuide {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 2px solid #092f2b;
+  min-width: 0;
+  max-width: 65ch;
+}
+
+.sixGuide section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.sixGuide h2,
+.sixGuide h3,
+.sixGuide p,
+.sixGuide ul {
+  margin: 0;
+}
+
 :global(body[data-practice-sheet]) {
   overflow-x: hidden;
   color-scheme: light;
@@ -345,7 +369,8 @@
   }
 
   .tutorial,
-  .actions {
+  .actions,
+  .sixGuide {
     display: none !important;
   }
 
