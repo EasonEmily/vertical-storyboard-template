@@ -56,6 +56,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const framingGuideUrl = absoluteSiteUrl("/9-16-storyboard-template/");
+  if (!primary.some((item) => item.url === framingGuideUrl)) {
+    primary.push({
+      url: framingGuideUrl,
+      lastModified: "2026-12-28",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>
