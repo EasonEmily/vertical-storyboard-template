@@ -1,0 +1,250 @@
+.page {
+  background: #f6faf8;
+  color: #102f2b;
+}
+
+.main {
+  min-width: 0;
+  max-width: 100%;
+  padding-block: 1.1rem 2.75rem;
+  color: #092f2b;
+  font-family: "DM Sans", Arial, sans-serif;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+.main,
+.main * {
+  box-sizing: border-box;
+}
+
+.main h1,
+.main h2 {
+  font-family: Figtree, Arial, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  text-wrap: balance;
+  margin: 0;
+}
+
+.main h1 {
+  font-size: clamp(1.7rem, 1.15rem + 2.2vw, 2.55rem);
+  max-width: 18em;
+}
+
+.main h2 {
+  font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.6rem);
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  margin-bottom: 1.5rem;
+}
+
+.hint {
+  margin: 0;
+  max-width: 36rem;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.example,
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.example {
+  gap: 2rem;
+}
+
+.block > p,
+.reading,
+.status {
+  margin: 0;
+  max-width: 68ch;
+}
+
+.figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  background: #fff;
+  border: 2px solid #092f2b;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 3px solid #a01840;
+  box-shadow: 0 0 0 999px rgb(9 47 43 / 28%);
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  top: 8px;
+  padding: 0.15rem 0.4rem;
+  background: #fff;
+  border: 2px solid #005548;
+  border-radius: 999px;
+  color: #005548;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.figure figcaption,
+.slider {
+  margin-top: 0.55rem;
+  color: #14312c;
+}
+
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 40rem;
+  font-weight: 700;
+}
+
+.slider input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: #005548;
+}
+
+.preview {
+  width: min(100%, 16.5rem);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: #fff;
+  border: 3px solid #a01840;
+  border-radius: 12px;
+}
+
+.preview img {
+  display: block;
+  height: 100%;
+}
+
+.rules {
+  margin: 0;
+  padding-left: 1.2rem;
+  max-width: 68ch;
+}
+
+.notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+
+.noteField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.noteField textarea {
+  width: 100%;
+  min-height: 9rem;
+  padding: 0.75rem;
+  border: 2px solid #466b61;
+  border-radius: 8px;
+  background: #fff;
+  color: #092f2b;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+.copy,
+.toolLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.7rem 1rem;
+  border-radius: 8px;
+}
+
+.copy {
+  border: 0;
+  background: #005548;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: #003930;
+}
+
+.toolLink {
+  color: #005548;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.main a:focus-visible,
+.copy:focus-visible,
+.slider input:focus-visible,
+.noteField textarea:focus-visible {
+  outline: 3px solid #a01840;
+  outline-offset: 3px;
+}
+
+@media (min-width: 48rem) {
+  .notes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .stage,
+  .preview,
+  .noteField,
+  .actions {
+    width: 100%;
+  }
+
+  .actions > * {
+    width: 100%;
+  }
+}
