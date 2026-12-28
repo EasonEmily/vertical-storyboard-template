@@ -10,6 +10,7 @@ export function TwoFrameView() {
       <nav className={styles.related} aria-label="Related sheets">
         <a href="/">Home</a>
         <a href="/3-frame-vertical-storyboard-template">3 frame vertical storyboard template</a>
+        <a href="/9-16-storyboard-template/">When turning a horizontal reference photo vertical, judge whether action on the left and the right can share one 9:16 frame</a>
       </nav>
     </main>
   );
