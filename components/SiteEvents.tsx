@@ -47,6 +47,10 @@ function watch(): void {
   const w = window as any;
   if (w.__shipsiteKit) return;
   w.__shipsiteKit = true;
+  // A restored document keeps its React tree, so the pathname effect does not run again.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) pageView(true);
+  });
   w.addEventListener?.("shipsite:analytics-consent", (event: CustomEvent) => {
     if (event.detail === true) loadPlausible();
   });

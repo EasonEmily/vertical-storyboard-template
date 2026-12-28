@@ -228,13 +228,15 @@ const SERVER_ONLY_EVENTS = new Set([
   "checkout_expired", "payment_failed",
 ]);
 const SITE_VERSION = /^ver_[A-Za-z0-9_.-]{1,124}$/;
-const UTM_VALUE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+const UTM_VALUE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 const PLACEMENT = /^bl_[0-9a-f]{8}-[0-9a-f]{3}$/;
 const TOKEN = /^[a-z0-9][a-z0-9_.-]{0,39}$/;
 const VARIANT = /^[a-z0-9][a-z0-9_.,:-]{0,79}$/;
 const FMT = /^[a-z0-9][a-z0-9+._-]{0,39}$/;
 const FORMAT = /^[a-z0-9][a-z0-9_.-]{0,19}$/;
-const MEASUREMENT_MODE = "aggregate";
+const MEASUREMENT_MODE = siteConfig.runtimePrivacy?.analytics ?? "aggregate";
+// Only published page paths are safe to retain; arbitrary path segments can be identifiers.
+const EVENT_PATHS = new Set(siteConfig.routes.flatMap(({ path }) => [path, cspRouteKey(path)]));
 const eventHits = new Map();
 const eventsSchema = new WeakMap();
 
@@ -252,17 +254,19 @@ function marked(value) {
   return value === 1 || value === true || (typeof value === "string" && /^(1|true)$/i.test(value.trim()));
 }
 
-function privacyOptOut(request) {
-  if (MEASUREMENT_MODE === "none") return true;
-  if (MEASUREMENT_MODE !== "aggregate") return false;
+function privacyOptOut(request, body) {
+  // This site's aggregate sender needs no consent field. Never override an
+  // explicit refusal or enable collection under a different privacy policy.
+  if (MEASUREMENT_MODE !== "aggregate" || siteConfig.runtimePrivacy?.requiresConsent === true) return true;
+  if ([body.consent, body.props?.consent].some((value) => value !== undefined && !marked(value))) return true;
   const dnt = (request.headers.get("dnt") || "").trim().toLowerCase();
   const gpc = (request.headers.get("sec-gpc") || "").trim();
   return dnt === "1" || dnt === "yes" || gpc === "1";
 }
 
 function automationSignal(request, props, name) {
-  if (marked(request.headers.get("x-shipsite-probe"))) return true;
-  if (request.headers.get("x-shipsite-qa-visit")) return true;
+  if (request.headers.get("x-shipsite-probe") === "1") return true;
+  if (request.headers.has("x-shipsite-qa-visit")) return true;
   const ua = request.headers.get("user-agent") || "";
   if (/HeadlessChrome|Playwright|Puppeteer|PhantomJS|Selenium|webdriver/i.test(ua)) return true;
   if (/^(?:probe|smoke|deploy_probe)_/.test(name)) return true;
@@ -288,7 +292,7 @@ function plainHost(value) {
 function cleanPath(value) {
   if (typeof value !== "string" || !value.trim()) return "/";
   let path = value.trim();
-  if (path.includes("://")) {
+  if (/^https?:\/\//i.test(path)) {
     try { path = new URL(path).pathname || "/"; } catch { return "/"; }
   }
   const query = path.indexOf("?");
@@ -297,15 +301,7 @@ function cleanPath(value) {
   if (cut >= 0) path = path.slice(0, cut);
   try { path = decodeURIComponent(path); } catch { return "/"; }
   if (!path.startsWith("/")) path = `/${path}`;
-  if (path.length > 180) return "/";
-  for (let i = 0; i < path.length; i++) {
-    const code = path.charCodeAt(i);
-    const ch = path[i];
-    const ok = ch === "/" || ch === "-" || ch === "_" || ch === "." || ch === "~"
-      || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
-    if (!ok) return "/";
-  }
-  return path || "/";
+  return EVENT_PATHS.has(path) ? path : "/";
 }
 
 function token(value, pattern = TOKEN) {
@@ -327,22 +323,34 @@ export function sanitizeSiteEvent(body, request) {
   if (!EVENT_NAME.test(name)) return { error: "invalid_name", status: 400 };
   if (SERVER_ONLY_EVENTS.has(name)) return { error: "refused", status: 400 };
   const raw = body?.props && typeof body.props === "object" && !Array.isArray(body.props) ? body.props : {};
-  const host = requestHost(request);
-  const referrer = plainHost(raw.referrer);
   const props = {};
-  const version = typeof raw.site_version_id === "string" ? raw.site_version_id.trim() : "";
-  if (SITE_VERSION.test(version)) props.site_version_id = version;
+  const event = { name, path: cleanPath(body.path), props, sid: "" };
+  if (typeof raw.site_version_id === "string" && SITE_VERSION.test(raw.site_version_id)) {
+    props.site_version_id = raw.site_version_id;
+  }
   if (automationSignal(request, raw, name)) props.probe = 1;
-  if (name === "page_view" && marked(raw.entrance) && !(referrer && host && referrer === host)) {
+  if (name === "page_view") {
+    // Only the kit knows whether this is the first navigation, a reload or
+    // history traversal. Never infer an entrance from the beacon's Referer.
+    if (raw.entrance !== true) return event;
+    const direct = raw.referrer == null || raw.referrer === "";
+    const referrer = plainHost(raw.referrer);
+    const host = plainHost(requestHost(request));
+    if (!direct && (!referrer || !host || referrer === host)) return event;
     props.entrance = true;
-    if (referrer && referrer !== host) props.referrer = referrer;
+    if (referrer) props.referrer = referrer;
+    // Match the kit: attribution requires a valid source, and content is
+    // exclusively a Shipsite placement, never arbitrary campaign text.
+    for (const key of ["utm_source", "utm_medium", "utm_campaign"]) {
+      if (key !== "utm_source" && !props.utm_source) break;
+      const tag = raw[key];
+      if (typeof tag === "string" && UTM_VALUE.test(tag)) props[key] = tag.toLowerCase();
+    }
+    if (props.utm_source && typeof raw.utm_content === "string" && PLACEMENT.test(raw.utm_content)) {
+      props.utm_content = raw.utm_content;
+    }
+    return event;
   }
-  for (const key of ["utm_source", "utm_medium", "utm_campaign"]) {
-    const tag = token(raw[key], UTM_VALUE);
-    if (tag) props[key] = tag;
-  }
-  const placement = token(raw.utm_content, PLACEMENT);
-  if (placement) props.utm_content = placement;
   if (marked(raw.retry)) props.retry = true;
   for (const key of ["offer_id", "moment", "plan_id", "reason", "where", "sample", "demo", "source", "plan", "offer", "outcome", "next", "lane", "use"]) {
     const value = token(raw[key]);
@@ -358,7 +366,7 @@ export function sanitizeSiteEvent(body, request) {
     const number = finiteNumber(raw[key]);
     if (number !== undefined) props[key] = number;
   }
-  return { name, path: cleanPath(body?.path), props, sid: "" };
+  return event;
 }
 
 function rateLimited(request) {
@@ -423,7 +431,7 @@ export async function handleSiteEvents(request, env) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return eventJson({ ok: false, error: "invalid_body" }, 400);
   const event = sanitizeSiteEvent(body, request);
   if (event.error) return eventJson({ ok: false, error: event.error }, event.status || 400);
-  if (privacyOptOut(request)) return eventJson({ ok: true });
+  if (privacyOptOut(request, body)) return eventJson({ ok: true });
   if (rateLimited(request)) return eventJson({ ok: false, error: "rate_limited" }, 429);
   if (!env?.DB?.prepare) return eventJson({ ok: false, error: "unavailable" }, 503);
   try {
