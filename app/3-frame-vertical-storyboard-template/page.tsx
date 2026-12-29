@@ -161,36 +161,9 @@ export default function PracticePage() {
           <div className={styles.tutorial}>
             <h1 id="practice-title">3 Frame Vertical Storyboard Template</h1>
             <p className={styles.lead}>
-              This 3 frame vertical storyboard template is a cut-alignment practice sheet. Sketch one continuous action in three empty 9:16 frames, then write how the subject crosses cut 1→2 and cut 2→3. It is not the blank PDF maker on the home page, and it is not that page’s café pour sample.
+              Sketch one continuous action in three empty 9:16 frames, then write how the subject crosses cut 1→2 and cut 2→3.
             </p>
-            <p>
-              For a two-cell 9:16 shot pair, open the <a className={styles.editorLink} href="/2-frame-vertical-storyboard-template/">2 frame vertical storyboard template</a>.
-            </p>
-            <p>
-              When the same story jumps between two places, <a className={styles.editorLink} href="/printable-storyboard-template/">shoot together by location, then restore the story by shot number</a>.
-            </p>
-            <section aria-labelledby="match-heading">
-              <h2 id="match-heading">How both cuts stay matched</h2>
-              <figure className={styles.figure}>
-                <MatchDiagram />
-                <figcaption id="match-caption">
-                  Lantern pass, an original example — not the café pour. Cut 1→2: shot 1 ends on the filled dot moving up-right, and shot 2 begins on that same screen spot (open ring). Cut 2→3: shot 2 ends on the higher dot, still up-right, and shot 3 begins there. The arrow does not flip. Left and right mean the camera’s left and right.
-                </figcaption>
-              </figure>
-            </section>
-            <section aria-labelledby="use-heading" id="practice-tool">
-              <h2 id="use-heading">Use this sheet on its own</h2>
-              <ol className={styles.steps}>
-                <li>Pick one subject and one move that continues through all three frames. Sketch only what the camera sees inside each 9:16 frame. Screen left and screen right mean the camera’s left and right.</li>
-                <li>The cross is the subject anchor, edge ticks mark the middle of each side, and dashed lines divide the frame into thirds. Copy the subject’s screen position from the end of frame 1 to the start of frame 2, and keep the motion arrow pointing the same way. That is cut 1→2.</li>
-                <li>Repeat from frame 2 into frame 3 for cut 2→3. Do not flip direction unless the action really turns around.</li>
-                <li>
-                  In each cut box, write the subject anchor, where the subject exits and enters, and the motion direction. Print landscape on A4 or US Letter and draw in pencil. For a numbered PDF,{" "}
-                  <a className={styles.editorLink} href="/#board">open the storyboard editor</a>
-                  {" " }instead. This sheet does not replace that file.
-                </li>
-              </ol>
-              <div className={styles.actions}>
+            <div className={styles.actions} id="practice-tool">
                 <PrintButton />
                 {/* Home editor anchor is ToolFrame id="board" in components/native/Board.tsx. */}
                 <a className={styles.editorLink} href="/#board">Open the storyboard editor</a>
@@ -199,8 +172,7 @@ export default function PracticePage() {
                 <noscript>
                   <p className={styles.hint}>If the button is unavailable, use your browser’s print command and choose landscape A4 or US Letter.</p>
                 </noscript>
-              </div>
-            </section>
+            </div>
           </div>
           <article className={styles.sheet} id="practice-sheet" aria-labelledby="sheet-title">
             <div className={styles.sheetHead}>
@@ -228,6 +200,39 @@ export default function PracticePage() {
               Thick cross: subject anchor. Edge ticks: midpoints for exit and entry. Dashed lines: thirds. Keep the motion arrow’s direction across the cut. Left and right are the camera’s.
             </p>
           </article>
+          <div className={`${styles.tutorial} mt-group`}>
+            <p>
+              This 3 frame vertical storyboard template is a cut-alignment practice sheet. It is not the blank PDF maker on the home page, and it is not that page’s café pour sample.
+            </p>
+            <section aria-labelledby="use-heading">
+              <h2 id="use-heading">Use this sheet on its own</h2>
+              <ol className={styles.steps}>
+                <li>Pick one subject and one move that continues through all three frames. Sketch only what the camera sees inside each 9:16 frame. Screen left and screen right mean the camera’s left and right.</li>
+                <li>The cross is the subject anchor, edge ticks mark the middle of each side, and dashed lines divide the frame into thirds. Copy the subject’s screen position from the end of frame 1 to the start of frame 2, and keep the motion arrow pointing the same way. That is cut 1→2.</li>
+                <li>Repeat from frame 2 into frame 3 for cut 2→3. Do not flip direction unless the action really turns around.</li>
+                <li>
+                  In each cut box, write the subject anchor, where the subject exits and enters, and the motion direction. Print landscape on A4 or US Letter and draw in pencil. For a numbered PDF,{" "}
+                  <a className={styles.editorLink} href="/#board">open the storyboard editor</a>
+                  {" " }instead. This sheet does not replace that file.
+                </li>
+              </ol>
+            </section>
+            <section aria-labelledby="match-heading">
+              <h2 id="match-heading">How both cuts stay matched</h2>
+              <figure className={styles.figure}>
+                <MatchDiagram />
+                <figcaption id="match-caption">
+                  Lantern pass, an original example — not the café pour. Cut 1→2: shot 1 ends on the filled dot moving up-right, and shot 2 begins on that same screen spot (open ring). Cut 2→3: shot 2 ends on the higher dot, still up-right, and shot 3 begins there. The arrow does not flip. Left and right mean the camera’s left and right.
+                </figcaption>
+              </figure>
+            </section>
+            <p>
+              For a two-cell 9:16 shot pair, open the <a className={styles.editorLink} href="/2-frame-vertical-storyboard-template/">2 frame vertical storyboard template</a>.
+            </p>
+            <p>
+              When the same story jumps between two places, <a className={styles.editorLink} href="/printable-storyboard-template/">shoot together by location, then restore the story by shot number</a>.
+            </p>
+          </div>
           <div className={styles.sixGuide}>
             <section aria-labelledby="six-frame-heading">
               <h2 id="six-frame-heading">Plan a 6 frame vertical storyboard template in two passes</h2>

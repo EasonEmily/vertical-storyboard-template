@@ -9,7 +9,7 @@ import styles from './tiktok-review.module.css';
 
 type Sheet={frames:number;paper:string;shots:ReviewShot[]};
 const fresh=(notes:readonly string[]=[],frames=3):Sheet=>({frames,paper:'A4',shots:Array.from({length:6},(_,id)=>({id,note:notes[id]??''}))});
-export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok'}){
+export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok';notesFirst?:boolean;musicExample?:readonly string[]}){
  const tiktok=mode==='tiktok';
  const [board,set]=useState(()=>fresh(initialNotes,tiktok?2:3)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
  const [moving,move]=useState<number>(), [badPhoto,bad]=useState<number>(),[loading,load]=useState<number>();
@@ -27,6 +27,15 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
    set(next);back(history);ahead(undo);move(undefined);bad(undefined);status('idle');show(false);
  }
  function patch(i:number,values:Partial<ReviewShot>){change({...board,shots:shots.map((s,j)=>j===i?{...s,...values}:s)})}
+ function noteField(shot:ReviewShot,i:number){
+  return tiktok?<ReviewFields shot={shot} number={i+1} onChange={values=>patch(i,values)}/>:<label className="note">{ui.notes}<textarea aria-label={`${ui.notes} ${i+1}`} rows={2} name="notes" data-tool-input={i===0?'notes':undefined} value={shot.note} onChange={e=>patch(i,{note:e.target.value})}/></label>;
+ }
+ const canLoadMusic=!!musicExample&&!busy&&shots.every(s=>!s.image&&!s.note&&!s.moveTo&&!s.recheck);
+ function loadMusicExample(){
+  if(!musicExample||!canLoadMusic)return;
+  change({...fresh(musicExample),paper});
+  requestAnimationFrame(()=>inputs.current?.querySelector('textarea')?.focus());
+ }
  function loadExample(){
   if(busy)return;
   const edited=shots.some(s=>s.image||s.note||s.moveTo||s.recheck)||past.length>0||future.length>0;
@@ -82,13 +91,14 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
      <div className="number"><strong>{ui.shot} {i+1}</strong><button aria-expanded={moving===i} onClick={()=>move(moving===i?undefined:i)}>{ui.move}</button>
       {moving===i&&<div className="moves"><button disabled={!i} onClick={()=>swap(i,i-1)}>{ui.earlier}</button><button disabled={i===frames-1} onClick={()=>swap(i,i+1)}>{ui.later}</button></div>}
      </div>
+     {notesFirst&&noteField(shot,i)}
      <label className="photo">
       {shot.image?<img alt={shot.filename} src={shot.image}/>:<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M16 5v22M5 16h22"/></svg>}
       <span>{loading===i?ui.reading:tiktok?(shot.image?'Replace screenshot':'Add screenshot'):shot.image?ui.replace:ui.image}</span>
       <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={tiktok?`${shot.image?'Replace':'Add'} post preview screenshot — Shot ${i+1}`:`${ui.image} ${i+1}`} name="image" data-tool-input={i===0?'image':undefined} onChange={e=>{const f=e.target.files?.[0];if(f)void photo(i,f);e.target.value=''}}/>
      </label>
      {badPhoto===i&&<p role="alert">{ui.photoError}</p>}
-     {tiktok?<ReviewFields shot={shot} number={i+1} onChange={values=>patch(i,values)}/>:<label className="note">{ui.notes}<textarea aria-label={`${ui.notes} ${i+1}`} rows={2} name="notes" data-tool-input={i===0?'notes':undefined} value={shot.note} onChange={e=>patch(i,{note:e.target.value})}/></label>}
+     {!notesFirst&&noteField(shot,i)}
      {shot.image&&<button className="remove" onClick={()=>patch(i,{image:undefined,filename:undefined})}>{ui.remove}</button>}
     </div>)}
    </div>
@@ -109,6 +119,10 @@ export function Board({ui,initialNotes,mode}:{ui:UiStrings;initialNotes?:readonl
     <button type="button" disabled={busy} onClick={loadExample}>Load 2-shot example</button>
    </div>}
   </ToolFrame>
+  {musicExample&&<div className="mt-s text-center print:hidden">
+   <p>Try a verse-to-chorus cut at 120 BPM on an empty board.</p>
+   <button type="button" className="ss-secondary mt-2" disabled={!canLoadMusic} onClick={loadMusicExample}>Load 3-shot music example</button>
+  </div>}
   {tiktok&&!(open&&ready)&&<ReviewPrintSheet shots={visible} paper={paper}/>}
  </div>
 }
