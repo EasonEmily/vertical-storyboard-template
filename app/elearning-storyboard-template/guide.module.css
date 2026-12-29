@@ -1,0 +1,191 @@
+.page .hero {
+  padding-block: var(--space-s) var(--ss-group);
+  row-gap: var(--space-2xs);
+}
+
+.hero :global(.ss-hero-head) h1,
+.hero :global(.ss-hero-tool) {
+  margin-block-end: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-s);
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.35;
+}
+
+.hero .editor {
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  background: #ccece2;
+  border-radius: 16px;
+  color: #092f2b;
+}
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.shot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.phone {
+  display: block;
+  flex: none;
+  width: 5.0625rem;
+  height: auto;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.heading h2 span {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: #005548;
+  font-size: 0.875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex: 1 0 auto;
+  padding: 0.625rem;
+  border: 2px solid #466b61;
+  border-radius: 8px;
+  background: white;
+  color: #092f2b;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.copy {
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: #005548;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.copy:hover:not(:disabled) {
+  background: #003930;
+}
+
+.copy:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.copy:focus-visible,
+.field textarea:focus-visible,
+.transfer a:focus-visible {
+  outline: 3px solid #a01840;
+  outline-offset: 3px;
+}
+
+.shot .status {
+  margin: 0;
+  min-height: 1.4em;
+  text-align: center;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.transfer {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 72ch;
+  margin: var(--space-s-m) auto 0;
+  line-height: 1.5;
+}
+
+.transfer p {
+  margin: 0;
+}
+
+.transfer a {
+  font-weight: 700;
+}
+
+.guide {
+  padding-block-start: var(--space-s);
+}
+
+@media (max-width: 56rem) {
+  .shots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shot + .shot {
+    padding-top: var(--space-s);
+    border-top: 1px solid #83b5a6;
+  }
+
+  .shot .status:empty {
+    min-height: 0;
+    margin-top: -0.75rem;
+  }
+
+  .field textarea {
+    height: 10rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  .page .hero {
+    padding-block-start: var(--space-2xs);
+    row-gap: 0.375rem;
+  }
+
+  .hero :global(.ss-hero-head) h1 {
+    font-size: var(--step-2);
+    line-height: 1.15;
+  }
+
+  .hint {
+    margin-bottom: var(--space-2xs);
+  }
+
+  .phone {
+    width: 3.9375rem;
+  }
+
+  .field textarea {
+    height: 12.75rem;
+  }
+}
