@@ -56,8 +56,8 @@ export default function MusicVideoStoryboardPage() {
         <SiteHeader config={siteConfig} currentPath={path} />
         <main id="main">
           <HeroTool id="music-storyboard" title={title} className={styles.hero}>
-            <p className={styles.hint}>Edit the beat cues, actions and cuts in each shot.</p>
-            <Board ui={ui} initialNotes={musicNotes} />
+            <p className={styles.hint}>Note the beat, action and cut time for each shot.</p>
+            <Board ui={ui} musicExample={musicNotes} />
           </HeroTool>
           <Section id="shooting-order" title="From song sections to shooting order" className={styles.guide}>
             <Points ordered items={steps} />

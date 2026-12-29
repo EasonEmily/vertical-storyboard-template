@@ -70,18 +70,6 @@ export function FramingGuide() {
     <article className={styles.example}>
       <section className={styles.block} aria-labelledby="same-still">
         <h2 id="same-still">Test both actions on one still</h2>
-        <p>
-          The original still is 1600 by 900. The pour spans x 150–400. The reach spans x 1160–1410. A 9:16 crop of the same height is 506 pixels wide, so one fixed window can cover only 506 of the 1600 horizontal pixels.
-        </p>
-        <figure className={styles.figure}>
-          <div className={styles.stage}>
-            <img src={SOURCE.src} width={SOURCE.width} height={SOURCE.height} alt={SOURCE.alt} />
-            <div className={styles.window} style={windowStyle} aria-hidden="true" />
-            <span className={styles.mark} style={{ left: "9.375%", width: "15.625%" }}>Pour</span>
-            <span className={styles.mark} style={{ left: "72.5%", width: "15.625%" }}>Reach</span>
-          </div>
-          <figcaption>Same source. The outlined window is the 9:16 crop you are testing.</figcaption>
-        </figure>
         <label className={styles.slider} htmlFor="crop-x">
           Move the fixed 9:16 window
           <input
@@ -101,6 +89,15 @@ export function FramingGuide() {
         <p id="crop-reading" className={styles.reading} role="status">
           Window x {cropX}–{cropX + CROP_WIDTH}. Left pour {pourInside ? "inside" : "cut off"}. Right reach {reachInside ? "inside" : "cut off"}.
         </p>
+        <figure className={styles.figure}>
+          <div className={styles.stage}>
+            <img src={SOURCE.src} width={SOURCE.width} height={SOURCE.height} alt={SOURCE.alt} />
+            <div className={styles.window} style={windowStyle} aria-hidden="true" />
+            <span className={styles.mark} style={{ left: "9.375%", width: "15.625%" }}>Pour</span>
+            <span className={styles.mark} style={{ left: "72.5%", width: "15.625%" }}>Reach</span>
+          </div>
+          <figcaption>Same source. The outlined window is the 9:16 crop you are testing.</figcaption>
+        </figure>
       </section>
 
       <section className={styles.block} aria-labelledby="crop-preview">
@@ -112,17 +109,6 @@ export function FramingGuide() {
           {bothInside
             ? "This window holds both marked actions, so the fixed camera can stay on one shot."
             : "This window drops at least one marked action. With the camera fixed and the set staying 1600 pixels wide, no 506-pixel window can cover x 150 and x 1410 at once."}
-        </p>
-      </section>
-
-      <section className={styles.block} aria-labelledby="when-to-split">
-        <h2 id="when-to-split">Keep one shot or split into two</h2>
-        <ul className={styles.rules}>
-          <li>Keep one shot when both action ranges sit fully inside the same 9:16 window, or when you can move the subject or camera before rolling so they do.</li>
-          <li>Split into two shots when the camera position, lens, and set edges are fixed and either action crosses a 9:16 edge.</li>
-        </ul>
-        <p>
-          Here the gap from the end of the pour to the start of the reach is 760 pixels, wider than the 506-pixel window. Sliding the window only chooses which action survives. It cannot save both.
         </p>
       </section>
 
@@ -163,6 +149,23 @@ export function FramingGuide() {
         <p className={styles.status} role="status">{copyStatus}</p>
         <p>
           On the home page, choose 2 in Frames, paste Shot 1 into the first Notes field and Shot 2 into the second, then add your own stills if you have them. The board stays in your browser.
+        </p>
+        <p>
+          Filming a phone tutorial? Use the <a href="/elearning-storyboard-template/" target="_blank" rel="noopener">eLearning storyboard template</a> to plan three shots that show a mistaken tap on Stopwatch, the switch to Timer and the countdown that proves it worked. The guide opens in a new tab so you can keep editing these notes.
+        </p>
+      </section>
+
+      <section className={styles.block} aria-labelledby="when-to-split">
+        <h2 id="when-to-split">Keep one shot or split into two</h2>
+        <ul className={styles.rules}>
+          <li>Keep one shot when both action ranges sit fully inside the same 9:16 window, or when you can move the subject or camera before rolling so they do.</li>
+          <li>Split into two shots when the camera position, lens, and set edges are fixed and either action crosses a 9:16 edge.</li>
+        </ul>
+        <p>
+          The original still is 1600 by 900. The pour spans x 150–400. The reach spans x 1160–1410. A 9:16 crop of the same height is 506 pixels wide, so one fixed window can cover only 506 of the 1600 horizontal pixels.
+        </p>
+        <p>
+          Here the gap from the end of the pour to the start of the reach is 760 pixels, wider than the 506-pixel window. Sliding the window only chooses which action survives. It cannot save both.
         </p>
       </section>
     </article>
