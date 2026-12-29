@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { isPreviewDeployment, siteConfig } from "@/lib/site-config";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 import { PrintButton } from "./PrintButton";
+import { SixShotExample } from "./SixShotExample";
 import styles from "./worksheet.module.css";
 
 export const metadata: Metadata = {
@@ -160,15 +161,21 @@ export default function PracticePage() {
         <main id="main" className={styles.main} aria-labelledby="practice-title">
           <div className={styles.tutorial}>
             <h1 id="practice-title">3 Frame Vertical Storyboard Template</h1>
-            <p className={styles.lead}>
-              Sketch one continuous action in three empty 9:16 frames, then write how the subject crosses cut 1→2 and cut 2→3.
-            </p>
+            <p className={styles.lead}>Plan one move in three notes, then print the blank sheet to sketch both cuts.</p>
             <div className={styles.actions} id="practice-tool">
+                <div className={styles.drafts} role="group" aria-label="Three-frame action notes">
+                  {["Starting position", "Move and direction", "Ending position"].map((prompt, index) => (
+                    <label key={prompt}>
+                      <span>Frame {index + 1}</span>
+                      <textarea rows={2} aria-label={`Frame ${index + 1} action note`} placeholder={prompt} />
+                    </label>
+                  ))}
+                </div>
                 <PrintButton />
                 {/* Home editor anchor is ToolFrame id="board" in components/native/Board.tsx. */}
                 <a className={styles.editorLink} href="/#board">Open the storyboard editor</a>
                 <a className={styles.editorLink} href="/2-frame-vertical-storyboard-template/">2 frame vertical storyboard template</a>
-                <p className={styles.hint}>Print landscape on A4 or US Letter. Navigation and this button stay off the paper.</p>
+                <p className={styles.hint}>Print landscape on A4 or US Letter. Draft notes, navigation and this button stay off the paper.</p>
                 <noscript>
                   <p className={styles.hint}>If the button is unavailable, use your browser’s print command and choose landscape A4 or US Letter.</p>
                 </noscript>
@@ -200,6 +207,81 @@ export default function PracticePage() {
               Thick cross: subject anchor. Edge ticks: midpoints for exit and entry. Dashed lines: thirds. Keep the motion arrow’s direction across the cut. Left and right are the camera’s.
             </p>
           </article>
+          <div className={`${styles.sixGuide} ${styles.continuity}`}>
+            <section aria-labelledby="six-main-shots">
+              <h2 id="six-main-shots">Keep three main shots, add three close-ups</h2>
+              <p>
+                To use a 6 frame vertical storyboard template for one continuous action, keep the three views that tell the story and cut closer wherever a small change would be hard to see. The three extra views take time out of the original action. They do not ask the performer to start the move again. In this example, Jo zips up a jacket once, from the hem to the collar.
+              </p>
+              <p>
+                Put the camera in front of Jo and frame the jacket down to the hips. Leave room above the collar and below the hem. A vertical frame suits this move because the eye can follow the zipper all the way up without a camera tilt. Keep Jo centered on a floor mark and use the same camera position for both wide shots.
+              </p>
+              <h3>Start with three notes</h3>
+              <p>
+                If your three fields above are empty, try these short inputs. If you already have a scene in progress, leave it there and work directly in the six notes below. The two sets of notes are independent.
+              </p>
+              <ul className={styles.steps}>
+                <li><strong>Frame 1: Reach for the red tab.</strong> Start wide. Jo’s left hand steadies the hem while the right hand comes up from the side. End on the first touch.</li>
+                <li><strong>Frame 2: Pull the zipper up.</strong> Move to a medium view that includes the whole zipper. Follow the right hand from the bottom of the jacket to the collar.</li>
+                <li><strong>Frame 3: Let go at the top.</strong> Return to the original wide view. Jo releases the tab and lowers the right arm. The jacket stays closed.</li>
+              </ul>
+              <p>
+                Before the first take, engage the zipper at the bottom but leave the teeth above it open. Add a little yellow tape beside the track at waist level and blue tape higher up on the chest. Keep both pieces clear of the teeth. Use the top edge of the metal slider to judge when it reaches each mark. The red tab can swing even when the slider stands still.
+              </p>
+              <h3>Decide where to cut in</h3>
+              <p>
+                The original wide, medium and wide views become shots 1, 3 and 6. Insert shot 2 between the reach and the pull. A close-up of the fingers closing around the tab shows how Jo gets a grip. In the wide view, a hand covering the bottom of the jacket could just as easily be straightening the fabric.
+              </p>
+              <p>
+                Keep the medium view only as far as the yellow mark. Shot 4 takes over there and follows the slider to blue. Include a little track below the moving hand so the viewer sees two rows of teeth become one. That detail tells us the fastening worked, even if the jacket is dark and the two sides look alike from a distance.
+              </p>
+              <p>
+                For shot 5, frame the blue mark and the collar together. This time the important detail is the stop. Show the last stretch of travel and the instant the slider can go no farther. Hold the fingers in place for the cut. Saving the release for shot 6 gives the return to the wide view a visible action of its own.
+              </p>
+            </section>
+            <section aria-labelledby="six-wide-cut">
+              <h2 id="six-wide-cut">Check the cut back to the wide shot</h2>
+              <p>
+                Edit any of the six shot notes below. Choose a cut to read the two current notes together, starting with 5 → 6. The match cue describes the original jacket move; it is a reference for your judgment, not an automatic verdict on your wording.
+              </p>
+              <SixShotExample />
+              <h3>Make a jump, then repair it</h3>
+              <p>
+                Try replacing the beginning of shot 6 with “Jo’s right hand is already at the hip.” Look at the last picture promised by shot 5 and the first picture promised by your edit. The hand has traveled the length of the jacket between pictures. Even with the slider at the correct height, the arm seems to jump because we never see the fingers open or the elbow straighten.
+              </p>
+              <p>
+                Rewrite shot 6 as “Jo centered. Left hand pins hem. Right hand holds tab at collar, releases and drops. Zip stays shut.” Read across the cut again. Both views now meet on a closed jacket and a hand still gripping the tab. The release happens once, in the wide shot, and the downward motion belongs to the empty hand rather than the zipper.
+              </p>
+              <h3>Check what the close-up left out</h3>
+              <p>
+                Compare Jo’s shoulders in shots 1 and 6. If Jo leaned toward the lens for the inserts, return to the floor mark before filming the wide ending. The zipper should sit on the same center line, and the collar should meet the same point below the chin. Matching the hand alone will not hide a sideways step.
+              </p>
+              <p>
+                Hand names in these notes mean Jo’s own hands. From the front, Jo’s right arm approaches from screen left. Stay on that side of the action when you move closer. Keep the left hand at the hem even when it falls outside the crop. If it lets go early, the fabric may bunch up under the slider and then appear smooth again in the wide shot.
+              </p>
+              <p>
+                Work backward through the other joins. At 4 → 5, compare the blue tape against the top of the slider. At 3 → 4, do the same at yellow. At 2 → 3, check that the fingers have their grip but the teeth are still open above the hem. At 1 → 2, look for contact without a pinch. The slider should pass each color once, always traveling up.
+              </p>
+              <p>
+                For a quick rehearsal, film one uninterrupted wide take first. Pause it at each proposed cut and sketch the hand and slider against the nearest mark. Use those sketches to set up the inserts. If the detail shot starts too late, record a little extra movement before the mark so you have a choice of matching pictures when you edit.
+              </p>
+            </section>
+            <section aria-labelledby="six-board-notes">
+              <h2 id="six-board-notes">Try the six notes on your board</h2>
+              <p>
+                <a href="/#board" target="_blank" rel="noopener">Open the storyboard editor in a new tab</a> and choose <strong>6</strong> in the frame count selector. Keep this page open beside it. The example does not transfer your edits automatically. Copy each note into the matching numbered shot on the board, adding the shot size from its label if you want that instruction in the PDF.
+              </p>
+              <p>
+                On a narrow screen, scroll sideways through the shots to reach the later numbers. Check the number above each note before pasting. In particular, the second wide view belongs in shot 6, not shot 3 as it did in the original three-frame plan. If a pair is out of order, use the shot’s move control to shift it earlier or later.
+              </p>
+              <p>
+                Reference pictures are optional. Use the image area under a shot’s note to choose a JPEG, PNG or WebP file. For this exercise, a still of the grip at the collar is more useful than a polished picture of the finished jacket. Put that still in shot 5 and a wider picture of the same instant in shot 6. Compare the two before you export.
+              </p>
+              <p>
+                Choose A4 or Letter and preview the board. The PDF places six vertical 9:16 frames in two rows of three on a landscape page, with notes beside the pictures. Long notes can continue onto additional pages. Check that the action at each cut is easy to find, then use the board’s PDF download button. To keep a paper copy of just the original three blank frames and cut boxes, use Print practice sheet above instead.
+              </p>
+            </section>
+          </div>
           <div className={`${styles.tutorial} mt-group`}>
             <p>
               This 3 frame vertical storyboard template is a cut-alignment practice sheet. It is not the blank PDF maker on the home page, and it is not that page’s café pour sample.

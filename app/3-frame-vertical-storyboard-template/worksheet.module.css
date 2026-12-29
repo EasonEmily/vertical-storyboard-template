@@ -99,6 +99,68 @@
   min-width: 0;
 }
 
+.drafts,
+.noteGrid,
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.drafts {
+  flex: 1 1 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #ccece2;
+  border-radius: 12px;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.drafts label,
+.noteGrid label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.drafts textarea,
+.noteGrid textarea,
+.comparison select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  background: #fff;
+  border: 1.5px solid #466b61;
+  border-radius: 6px;
+  color: #092f2b;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  padding: 0.5rem;
+}
+
+.drafts textarea,
+.noteGrid textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.drafts textarea::placeholder {
+  color: #466b61;
+  opacity: 1;
+}
+
+.drafts textarea:focus-visible,
+.noteGrid textarea:focus-visible,
+.comparison select:focus-visible {
+  outline: 3px solid #a01840;
+  outline-offset: 2px;
+}
+
 .printButton {
   appearance: none;
   background: #005548;
@@ -310,6 +372,99 @@
 .sixGuide p,
 .sixGuide ul {
   margin: 0;
+}
+
+.sixGuide.continuity {
+  max-width: 76ch;
+  gap: 2rem;
+}
+
+.continuity section,
+.example,
+.comparison {
+  min-width: 0;
+}
+
+.continuity h3 {
+  margin-top: 0.45rem;
+}
+
+.continuity .steps {
+  list-style: disc;
+}
+
+.example,
+.comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.noteGrid textarea {
+  min-height: 7.25rem;
+  field-sizing: content;
+}
+
+.comparison {
+  background: #e2f4ee;
+  border-left: 4px solid #005548;
+  border-radius: 0 10px 10px 0;
+  padding: 1rem;
+}
+
+.comparison label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  font-weight: 700;
+}
+
+.pair p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pair span {
+  display: block;
+  margin-top: 0.25rem;
+  white-space: pre-wrap;
+}
+
+@media screen and (max-width: 640px) {
+  .drafts,
+  .noteGrid,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drafts {
+    gap: 0.55rem;
+  }
+
+  .drafts label {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .drafts textarea {
+    padding: 0.4rem;
+  }
+}
+
+@media screen and (max-width: 420px) {
+  .main {
+    padding-top: 0.7rem;
+  }
+
+  .main > .tutorial:first-child {
+    gap: 0.55rem;
+  }
+
+  .lead {
+    font-size: 1rem;
+  }
 }
 
 :global(body[data-practice-sheet]) {
