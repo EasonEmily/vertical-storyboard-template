@@ -75,6 +75,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const powerpointGuideUrl = absoluteSiteUrl("/powerpoint-storyboard-template/");
+  if (!primary.some((item) => item.url === powerpointGuideUrl)) {
+    primary.push({
+      url: powerpointGuideUrl,
+      lastModified: "2026-12-29",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>
