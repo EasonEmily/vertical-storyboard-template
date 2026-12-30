@@ -1,41 +1,20 @@
 import { checkoutHandoff } from '../lib/shipsite-checkout.mjs';
-import { productionCheckoutOrigin } from '../lib/checkout-readiness.mjs';
-import { getSubscriptionPlan, quoteSubscription, subscriptionPlans } from '../lib/subscription-plans.mjs';
+import { getSubscriptionPlan, billingTerms as terms, subscriptionPlans } from '../lib/subscription-plans.mjs';
+import { subscriptionContext as context, authoritativeEvent } from './subscription-adapter.mjs';
+import { library } from './entitlements.mjs';
 
 const reply = (body, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store' },
 });
-const fail = (error = 'checkout_unavailable', status = 503) => reply({ error }, status);
+const fail = (error = 'checkout_unavailable', status = 503) => reply({ error, publicSalesAllowed: false, purchasable: false }, status);
 const id = value => typeof value === 'string' && value.length > 0 && value.length <= 256 &&
   value === value.trim() && !/[\u0000-\u001f\u007f]/.test(value);
 const timestamp = value => Number.isSafeInteger(value) && value > 0 && value < 8640000000000000;
 const same = (object, expected) => !!object && typeof object === 'object' && !Array.isArray(object) &&
   Object.entries(expected).every(([key, value]) => Object.hasOwn(object, key) && object[key] === value);
-const methods = ['readProductionEvidence', 'verifySession', 'readCustomer', 'createCheckout', 'createPortal', 'verifyNotification'];
 
-// This is a server-only integration boundary, not a payment wire protocol.
-// The imported site has no provider client or session verifier in its source.
-// A trusted adapter must independently resolve the expected site binding,
-// verify the site's session, and read the provider's actual checkout terms.
-// It must create only hosted, account-bound sessions, atomically reserving any
-// introductory offer and reusing an outstanding session on retries. It must
-// verify the original notification bytes and delivery timestamp with the
-// real provider protocol BEFORE normalizing to the facts consumed below.
-// Revisions are provider-authoritative per-subscription order, not arrival
-// order. No adapter, partial adapter or plain configuration can enable sales.
-function context(env, adapter, request) {
-  if (env?.SHIPSITE_ENVIRONMENT !== 'production' || new URL(request.url).origin !== productionCheckoutOrigin ||
-      !env.DB?.prepare || !adapter || !methods.every(name => typeof adapter[name] === 'function')) return null;
-  const { projectId, providerId, merchantAccountId, checkoutOrigin, portalOrigin } = adapter.binding ?? {};
-  if (![projectId, providerId, merchantAccountId].every(id)) return null;
-  for (const origin of [checkoutOrigin, portalOrigin]) {
-    if (typeof origin !== 'string') return null;
-    const url = new URL(origin);
-    if (url.protocol !== 'https:' || url.origin !== origin || url.origin === productionCheckoutOrigin) return null;
-  }
-  const scope = Object.freeze({ environment: 'production', origin: productionCheckoutOrigin, projectId, providerId, merchantAccountId });
-  return { adapter, db: env.DB, scope, key: JSON.stringify(Object.values(scope)), checkoutOrigin, portalOrigin };
-}
+// Adapter verification is not a session. All paid operations use the same
+// revocable, origin-bound D1 session as the visitor account endpoint.
 
 // Existing customers still need cancellation and notification processing if
 // new sales are paused. Require fresh independent ownership evidence for
@@ -52,9 +31,8 @@ async function ownership(ctx) {
 }
 
 async function account(ctx, request) {
-  const session = await ctx.adapter.verifySession(request, ctx.scope);
-  if (!same(session, { projectId: ctx.scope.projectId, origin: ctx.scope.origin }) ||
-      session.authenticated !== true || !id(session.userId)) return null;
+  const session = await ctx.session();
+  if (!session || session.origin !== ctx.scope.origin || !id(session.userId) || session.expiresAtMs <= Date.now()) return null;
   return session.userId;
 }
 
@@ -65,11 +43,6 @@ function hostedRedirect(destination, origin) {
   return new Response(null, { status: 303, headers: {
     Location: url.href, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
   } });
-}
-
-function terms(planId, eligible) {
-  const quote = quoteSubscription(planId, eligible);
-  return quote && Object.freeze({ ...quote, intervalCount: 1, quantity: 1, trialDays: 0, autoRenew: true });
 }
 
 // Clamp month-end anchors without allowing the February clamp to change the
@@ -93,16 +66,20 @@ function monthlyBucket(anchor, now) {
 }
 
 async function activePeriod(ctx, userId, now) {
-  return ctx.db.prepare(`SELECT * FROM subscription_paid_periods
+  return ctx.db.prepare(`SELECT * FROM verified_paid_periods
     WHERE scope = ? AND user_id = ? AND start_ms <= ? AND end_ms > ?
     ORDER BY start_ms DESC, end_ms DESC, checkout_id LIMIT 1`)
     .bind(ctx.key, userId, now, now).first();
 }
 
 async function managementBinding(ctx, userId) {
-  return ctx.db.prepare(`SELECT c.customer_id, e.subscription_id, e.kind
+  return ctx.db.prepare(`SELECT c.customer_id, e.subscription_id,
+      CASE WHEN EXISTS (SELECT 1 FROM subscription_events x WHERE x.scope=e.scope AND x.subscription_id=e.subscription_id AND x.kind='expired')
+        THEN 'expired' ELSE e.kind END AS kind,
+      EXISTS (SELECT 1 FROM subscription_refunds r WHERE r.scope=e.scope AND r.subscription_id=e.subscription_id) AS refunded
     FROM subscription_checkouts c JOIN subscription_events e
       ON e.scope = c.scope AND e.checkout_id = c.checkout_id
+    JOIN subscription_customers owner ON owner.scope=c.scope AND owner.user_id=c.user_id AND owner.customer_id=c.customer_id
     WHERE c.scope = ? AND c.user_id = ?
     ORDER BY c.created_ms DESC, e.revision DESC LIMIT 1`).bind(ctx.key, userId).first();
 }
@@ -113,14 +90,16 @@ async function entitlement(ctx, userId) {
   const management = await managementBinding(ctx, userId);
   const plan = getSubscriptionPlan(active?.plan_id);
   const base = { signedIn: true, subscription: !!management && management.kind !== 'expired',
-    state: management?.kind ?? 'none' };
+    state: management?.kind ?? 'none', refunded: management?.refunded === 1 };
   if (!plan) return { ...base, plan: 'free', limits: null, paidUntilMs: null };
   const bucket = monthlyBucket(active.anchor_ms, now);
   const used = await ctx.db.prepare(`SELECT
     COUNT(CASE WHEN kind = 'use' AND bucket_ms = ? THEN 1 END) AS usesPerMonth,
     COUNT(CASE WHEN kind = 'copy' AND bucket_ms = ? THEN 1 END) AS copiesPerMonth,
-    COUNT(CASE WHEN kind = 'save' THEN 1 END) AS savedProjects
-    FROM subscription_usage WHERE scope = ? AND user_id = ?`).bind(bucket, bucket, ctx.key, userId).first();
+    COUNT(CASE WHEN kind = 'save' THEN 1 END) AS savedProjects,
+    (SELECT COUNT(*) FROM subscription_resources WHERE scope = ? AND user_id = ? AND kind = 'folder') AS folders,
+    (SELECT COUNT(*) FROM subscription_resources WHERE scope = ? AND user_id = ? AND kind = 'preset') AS presets
+    FROM subscription_usage WHERE scope = ? AND user_id = ?`).bind(bucket, bucket, ctx.key, userId, ctx.key, userId, ctx.key, userId).first();
   return { ...base, plan: plan.tier, planId: plan.id, limits: plan.limits, used,
     paidUntilMs: active.end_ms, allowanceStartMs: bucket };
 }
@@ -134,8 +113,8 @@ async function customerFor(ctx, userId) {
     .bind(ctx.key, userId, customer.customerId).first();
   if (bound && (bound.user_id !== userId || bound.customer_id !== customer.customerId)) return null;
   const history = await ctx.db.prepare(`SELECT 1 AS paid FROM subscription_checkouts c
-    JOIN subscription_events e ON c.scope = e.scope AND c.checkout_id = e.checkout_id
-    WHERE c.scope = ? AND c.user_id = ? AND e.kind = 'paid' LIMIT 1`).bind(ctx.key, userId).first();
+    JOIN verified_receipts e ON c.scope = e.scope AND c.checkout_id = e.checkout_id
+    WHERE c.scope = ? AND c.user_id = ? AND e.kind IN ('paid','refunded') LIMIT 1`).bind(ctx.key, userId).first();
   return { customerId: customer.customerId, eligible: customer.eligibleNewCustomer && !history,
     canSubscribe: customer.canSubscribe && !(await activePeriod(ctx, userId, Date.now())) };
 }
@@ -161,9 +140,11 @@ async function checkout(ctx, userId, url) {
   const binding = await ctx.db.prepare(`SELECT 1 AS present FROM subscription_customers
     WHERE scope = ? AND user_id = ? AND customer_id = ?`).bind(ctx.key, userId, customer.customerId).first();
   if (!binding) return fail();
+  if ((await ctx.session())?.userId !== userId) return fail('login_required', 401);
   const hosted = await ctx.adapter.createCheckout({ ...owner, terms: expected });
   const now = Date.now();
   if (!same(hosted, owner) || !id(hosted.checkoutId) || !same(hosted.terms, expected) ||
+      Object.keys(hosted.terms).length !== Object.keys(expected).length ||
       !timestamp(hosted.createdAtMs) || !timestamp(hosted.expiresAtMs) || hosted.createdAtMs > now ||
       hosted.expiresAtMs <= now || hosted.expiresAtMs <= hosted.createdAtMs) return fail();
   const redirect = hostedRedirect(hosted.url, ctx.checkoutOrigin);
@@ -176,19 +157,19 @@ async function checkout(ctx, userId, url) {
     SELECT ?, ?, ?, ?, ?, ?, ?, ?
     WHERE NOT EXISTS (SELECT 1 FROM subscription_checkouts c WHERE c.scope = ? AND c.user_id = ?
       AND c.checkout_id <> ? AND c.expires_ms > ?)
-    AND NOT EXISTS (SELECT 1 FROM subscription_paid_periods p WHERE p.scope = ? AND p.user_id = ?
+    AND NOT EXISTS (SELECT 1 FROM verified_paid_periods p WHERE p.scope = ? AND p.user_id = ?
       AND p.start_ms <= ? AND p.end_ms > ?)
-    AND (? = 0 OR NOT EXISTS (SELECT 1 FROM subscription_checkouts c JOIN subscription_events e
+    AND (? = 0 OR NOT EXISTS (SELECT 1 FROM subscription_checkouts c JOIN verified_receipts e
       ON c.scope = e.scope AND c.checkout_id = e.checkout_id
-      WHERE c.scope = ? AND c.user_id = ? AND e.kind = 'paid'))
+      WHERE c.scope = ? AND c.user_id = ? AND e.kind IN ('paid','refunded')))
     ON CONFLICT DO NOTHING`).bind(ctx.key, hosted.checkoutId, userId, customer.customerId, plan.id, intro,
       hosted.createdAtMs, hosted.expiresAtMs, ctx.key, userId, hosted.checkoutId, now,
       ctx.key, userId, now, now, intro, ctx.key, userId).run();
   const recorded = await ctx.db.prepare(`SELECT 1 AS present FROM subscription_checkouts c
     WHERE c.scope = ? AND c.checkout_id = ? AND c.user_id = ? AND c.customer_id = ?
       AND c.plan_id = ? AND c.introductory = ? AND c.created_ms = ? AND c.expires_ms = ?
-      AND NOT EXISTS (SELECT 1 FROM subscription_events e WHERE e.scope = c.scope AND e.checkout_id = c.checkout_id
-        AND e.kind IN ('paid', 'canceled', 'expired'))`).bind(ctx.key, hosted.checkoutId, userId,
+      AND NOT EXISTS (SELECT 1 FROM verified_receipts e WHERE e.scope = c.scope AND e.checkout_id = c.checkout_id
+        AND e.kind IN ('paid', 'canceled', 'expired', 'refunded'))`).bind(ctx.key, hosted.checkoutId, userId,
       customer.customerId, plan.id, intro, hosted.createdAtMs, hosted.expiresAtMs).first();
   return recorded ? redirect : fail('checkout_conflict', 409);
 }
@@ -205,7 +186,7 @@ async function portal(ctx, userId) {
 function validPayment(event, checkout, expected) {
   if (event.settled !== true || !id(event.chargeId) || !Number.isSafeInteger(event.cycle) ||
       event.cycle < 0 || event.cycle > 12000 || !timestamp(event.anchorMs) ||
-      event.anchorMs < checkout.created_ms || event.anchorMs > checkout.expires_ms ||
+      event.anchorMs < checkout.created_ms || event.anchorMs >= checkout.expires_ms ||
       !timestamp(event.startMs) || !timestamp(event.endMs) || event.occurredAtMs < event.anchorMs) return false;
   const months = expected.interval === 'year' ? 12 : 1;
   return event.amountCents === (event.cycle === 0 ? expected.initialAmountCents : expected.renewalAmountCents) &&
@@ -238,48 +219,66 @@ async function notification(ctx, request) {
   if (!rawBody) return fail('invalid_notification', 400);
   // The adapter must return null on authentication failure. Never parse the
   // caller's JSON here or infer the provider from a request header.
-  const event = await ctx.adapter.verifyNotification({ scope: ctx.scope, headers: request.headers, rawBody });
-  if (!event || event.verified !== true) return fail('invalid_signature', 401);
+  const envelope = await ctx.adapter.verifyNotification({ scope: ctx.scope, headers: request.headers, rawBody });
+  if (!envelope || envelope.verified !== true) return fail('invalid_signature', 401);
+  if (!same(envelope, ctx.scope)) return fail('invalid_scope', 403);
+  const event = await authoritativeEvent(ctx, envelope);
+  if (!event) return fail('unconfirmed_notification', 409);
   if (!same(event, ctx.scope) || ![event.eventId, event.checkoutId, event.subscriptionId,
       event.customerId, event.userId].every(id) || !Number.isSafeInteger(event.revision) || event.revision < 0 ||
       !timestamp(event.occurredAtMs) || event.occurredAtMs > Date.now() ||
-      !['paid', 'failed', 'canceled', 'expired'].includes(event.kind)) return fail('invalid_notification', 400);
-  const checkout = await ctx.db.prepare(`SELECT * FROM subscription_checkouts
-    WHERE scope = ? AND checkout_id = ? AND user_id = ? AND customer_id = ?`)
+      !['paid', 'failed', 'canceled', 'expired', 'refunded'].includes(event.kind)) return fail('invalid_notification', 400);
+  const checkout = await ctx.db.prepare(`SELECT c.* FROM subscription_checkouts c JOIN subscription_customers owner
+    ON owner.scope=c.scope AND owner.user_id=c.user_id AND owner.customer_id=c.customer_id
+    WHERE c.scope = ? AND c.checkout_id = ? AND c.user_id = ? AND c.customer_id = ?`)
     .bind(ctx.key, event.checkoutId, event.userId, event.customerId).first();
   if (!checkout || event.occurredAtMs < checkout.created_ms) return fail('unbound_notification', 409);
   const expected = terms(checkout.plan_id, checkout.introductory === 1);
-  const paid = event.kind === 'paid';
-  if (!expected || !same(event.terms, expected) || (paid && !validPayment(event, checkout, expected))) {
+  const refund = event.kind === 'refunded';
+  const paid = event.kind === 'paid' || refund;
+  if (!expected || !same(event.terms, expected) || !same(envelope.terms, expected) ||
+      Object.keys(event.terms).length !== Object.keys(expected).length ||
+      Object.keys(envelope.terms).length !== Object.keys(expected).length || (paid && !validPayment(event, checkout, expected))) {
     return fail('payment_mismatch', 422);
   }
   const charge = paid ? event.chargeId : null;
   // All conflict checks and the durable receipt are a single SQLite write.
   // The view is the entitlement, so there is no second grant to replay or
   // counter to reset if the provider retries after a lost acknowledgement.
-  const result = await ctx.db.prepare(`INSERT INTO subscription_events
+  const table = refund ? 'subscription_refunds' : 'subscription_events';
+  const result = await ctx.db.prepare(`INSERT INTO ${table}
     (scope, event_id, checkout_id, subscription_id, revision, occurred_ms, kind,
      charge_id, cycle, anchor_ms, start_ms, end_ms, amount_cents)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-    WHERE NOT EXISTS (SELECT 1 FROM subscription_events e WHERE e.scope = ? AND
-      ((e.checkout_id = ? AND e.subscription_id <> ?) OR (e.subscription_id = ? AND e.checkout_id <> ?)))
-    AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM subscription_events e WHERE e.scope = ?
-      AND e.subscription_id = ? AND e.kind = 'paid' AND e.anchor_ms <> ?))
-    AND (? = 0 OR NOT EXISTS (SELECT 1 FROM subscription_events e JOIN subscription_checkouts c
+    WHERE NOT EXISTS (SELECT 1 FROM verified_receipts e WHERE e.scope = ? AND
+      (e.event_id = ? OR (e.subscription_id = ? AND e.revision = ?)
+       OR (e.checkout_id = ? AND e.subscription_id <> ?) OR (e.subscription_id = ? AND e.checkout_id <> ?)))
+    AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM verified_receipts e WHERE e.scope = ? AND e.charge_id IS NOT NULL AND (
+      (e.subscription_id = ? AND e.anchor_ms <> ?) OR
+      (e.charge_id = ? AND (e.subscription_id <> ? OR e.cycle <> ?)) OR
+      (e.subscription_id = ? AND e.cycle = ? AND e.charge_id <> ?) OR
+      (e.charge_id = ? AND ((e.kind = 'refunded' AND ? = 'paid' AND e.revision <= ?)
+        OR (e.kind = 'paid' AND ? = 'refunded' AND e.revision >= ?))))))
+    AND (? = 0 OR NOT EXISTS (SELECT 1 FROM verified_receipts e JOIN subscription_checkouts c
       ON e.scope = c.scope AND e.checkout_id = c.checkout_id
-      WHERE c.scope = ? AND c.user_id = ? AND e.kind = 'paid' AND e.checkout_id <> ?))
+      WHERE c.scope = ? AND c.user_id = ? AND e.kind IN ('paid','refunded') AND e.checkout_id <> ?))
     ON CONFLICT DO NOTHING`).bind(ctx.key, event.eventId, event.checkoutId, event.subscriptionId,
       event.revision, event.occurredAtMs, event.kind, charge, paid ? event.cycle : null,
       paid ? event.anchorMs : null, paid ? event.startMs : null, paid ? event.endMs : null,
-      paid ? event.amountCents : null, ctx.key, event.checkoutId, event.subscriptionId,
-      event.subscriptionId, event.checkoutId, charge, ctx.key, event.subscriptionId,
-      paid ? event.anchorMs : null, paid && checkout.introductory === 1 && event.cycle === 0 ? 1 : 0,
+      paid ? event.amountCents : null, ctx.key, event.eventId, event.subscriptionId, event.revision,
+      event.checkoutId, event.subscriptionId, event.subscriptionId, event.checkoutId,
+      charge, ctx.key, event.subscriptionId, paid ? event.anchorMs : null,
+      charge, event.subscriptionId, paid ? event.cycle : null, event.subscriptionId, paid ? event.cycle : null, charge,
+      charge, event.kind, event.revision, event.kind, event.revision,
+      !refund && paid && checkout.introductory === 1 && event.cycle === 0 ? 1 : 0,
       ctx.key, event.userId, event.checkoutId).run();
   if (result.meta?.changes === 1) return reply({ received: true });
-  const prior = await ctx.db.prepare(`SELECT * FROM subscription_events WHERE scope = ? AND
-    (event_id = ? OR (charge_id IS NOT NULL AND charge_id = ?)) LIMIT 1`).bind(ctx.key, event.eventId, charge).first();
+  const prior = await ctx.db.prepare(`SELECT * FROM verified_receipts WHERE scope = ? AND
+    (event_id = ? OR (kind = ? AND charge_id IS NOT NULL AND charge_id = ?))
+    ORDER BY CASE WHEN event_id = ? THEN 0 ELSE 1 END LIMIT 1`).bind(ctx.key, event.eventId, event.kind, charge, event.eventId).first();
   if (prior && prior.checkout_id === event.checkoutId && prior.subscription_id === event.subscriptionId &&
       prior.kind === event.kind && prior.charge_id === charge &&
+      (prior.event_id !== event.eventId || (prior.revision === event.revision && prior.occurred_ms === event.occurredAtMs)) &&
       (!paid ? prior.revision === event.revision : prior.cycle === event.cycle && prior.anchor_ms === event.anchorMs)) {
     return reply({ received: true, duplicate: true });
   }
@@ -290,9 +289,9 @@ async function notification(ctx, request) {
 // server execution/project key and the actual board size. No public endpoint
 // accepts usage counters, a user ID or an operation to execute. A false result
 // must never start another execution (including a replay of an existing key).
-export async function recordSubscriptionUse(request, env, { kind, operationId, frames } = {}) {
+export async function recordSubscriptionUse(request, env, { kind, operationId, frames } = {}, authority) {
   try {
-    const ctx = context(env, env.SUBSCRIPTION_ADAPTER, request);
+    const ctx = context(env, request, authority);
     if (!ctx || !id(operationId) || !['use', 'copy', 'save'].includes(kind) ||
         !Number.isSafeInteger(frames) || frames < 1 || !(await ownership(ctx))) return false;
     const userId = await account(ctx, request);
@@ -305,7 +304,7 @@ export async function recordSubscriptionUse(request, env, { kind, operationId, f
     const limit = plan.limits[{ use: 'usesPerMonth', copy: 'copiesPerMonth', save: 'savedProjects' }[kind]];
     const result = await ctx.db.prepare(`INSERT INTO subscription_usage
       (scope, user_id, kind, operation_id, bucket_ms, recorded_ms)
-      SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM subscription_paid_periods
+      SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM verified_paid_periods
         WHERE scope = ? AND user_id = ? AND event_id = ? AND start_ms <= ? AND end_ms > ?)
       AND (SELECT COUNT(*) FROM subscription_usage WHERE scope = ? AND user_id = ?
         AND kind = ? AND bucket_ms = ?) < ? ON CONFLICT DO NOTHING`)
@@ -316,24 +315,25 @@ export async function recordSubscriptionUse(request, env, { kind, operationId, f
 }
 
 // Call only after the authenticated project's deletion has succeeded.
-export async function releaseSavedProject(request, env, projectKey) {
+export async function releaseSavedProject(request, env, projectKey, authority) {
   try {
-    const ctx = context(env, env.SUBSCRIPTION_ADAPTER, request);
+    const ctx = context(env, request, authority);
     if (!ctx || !id(projectKey) || !(await ownership(ctx))) return false;
     const userId = await account(ctx, request);
     if (!userId) return false;
     const result = await ctx.db.prepare(`DELETE FROM subscription_usage
-      WHERE scope = ? AND user_id = ? AND kind = 'save' AND operation_id = ?`)
-      .bind(ctx.key, userId, projectKey).run();
+      WHERE scope = ? AND user_id = ? AND kind = 'save' AND operation_id = ?
+      AND NOT EXISTS (SELECT 1 FROM subscription_resources WHERE scope = ? AND user_id = ? AND resource_id = ?)`)
+      .bind(ctx.key, userId, projectKey, ctx.key, userId, projectKey).run();
     return result.meta?.changes === 1;
   } catch { return false; }
 }
 
 async function dispatch(request, env, ctx) {
   const url = new URL(request.url);
-  const route = /^\/api\/pay\/(status|checkout|portal|entitlements|webhook)\/?$/.exec(url.pathname)?.[1];
+  const route = /^\/api\/pay\/(status|checkout|portal|entitlements|webhook|library)\/?$/.exec(url.pathname)?.[1];
   if (!route) return fail('not_found', 404);
-  if (request.method !== (route === 'webhook' ? 'POST' : 'GET')) return fail('method', 405);
+  if (route === 'library' ? !['GET', 'POST'].includes(request.method) : request.method !== (route === 'webhook' ? 'POST' : 'GET')) return fail('method', 405);
   if (route !== 'checkout' && url.search) return fail('invalid_parameters', 400);
   if (!['status', 'checkout'].includes(route) && !(await ownership(ctx))) return fail();
   if (route === 'webhook') return notification(ctx, request);
@@ -346,26 +346,34 @@ async function dispatch(request, env, ctx) {
   if (route === 'status') {
     const customer = userId ? await customerFor(ctx, userId) : null;
     if (userId && !customer) return fail();
-    return reply({ purchasable: customer?.canSubscribe ?? true, signedIn: !!userId,
+    return reply({ publicSalesAllowed: true, purchasable: customer?.canSubscribe ?? true, signedIn: !!userId,
       plans: subscriptionPlans.map(plan => terms(plan.id, customer?.eligible === true)) });
   }
   if (!userId) return fail('login_required', 401);
   if (route === 'checkout') return checkout(ctx, userId, url);
   if (route === 'portal') return portal(ctx, userId);
+  if (route === 'library') {
+    const now = Date.now();
+    const period = await activePeriod(ctx, userId, now);
+    return library(request, ctx, userId, period, getSubscriptionPlan(period?.plan_id),
+      period ? monthlyBucket(period.anchor_ms, now) : null, now);
+  }
   return reply(await entitlement(ctx, userId));
 }
 
-export function createSubscriptionHandler({ publicSalesAllowed = false } = {}) {
+export function createSubscriptionHandler({ publicSalesAllowed = false, authority } = {}) {
   const guarded = checkoutHandoff(dispatch, {
     getServerOptions(env) {
       const adapter = env.SUBSCRIPTION_ADAPTER;
-      return { publicSalesAllowed: publicSalesAllowed === true, binding: adapter.binding,
+      return { publicSalesAllowed: publicSalesAllowed === true, binding: authority?.binding,
+        versionId: env.CF_VERSION_METADATA?.id,
+        readReleaseEvidence: authority?.readReleaseEvidence,
         readProductionEvidence: (scope, options) => adapter.readProductionEvidence(scope, options) };
     },
   });
   return async function subscriptions(request, env) {
     try {
-      const ctx = context(env, env?.SUBSCRIPTION_ADAPTER, request);
+      const ctx = context(env, request, authority);
       if (!ctx) return fail();
       return await guarded(request, env, ctx);
     } catch { return fail(); }
