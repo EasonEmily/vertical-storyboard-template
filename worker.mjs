@@ -1,4 +1,5 @@
 import {inbox} from './backend/inbox.mjs';
+import { auth } from './backend/auth.mjs';
 import { createSubscriptionHandler } from './backend/subscriptions.mjs';
 import siteConfig from './lib/site-config.json' with { type: 'json' };
 
@@ -453,7 +454,11 @@ export default {
     if (canonical) return Response.redirect(canonical, 308);
     const url=new URL(request.url);
     if (url.pathname === "/api/_site/events" || url.pathname === "/api/_site/events/") return handleSiteEvents(request, env);
-    if (url.pathname.startsWith('/api/pay/')) return subscriptions(request, env);
+    if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/pay/')) {
+      const response = await (url.pathname.startsWith('/api/auth/') ? auth(request, env) : subscriptions(request, env));
+      if (env.CF_VERSION_METADATA?.id) response.headers.set('X-Shipsite-Worker-Version', env.CF_VERSION_METADATA.id);
+      return response;
+    }
     if(url.pathname.startsWith('/api/')) return inbox(request,env);
     const response = await retainedStyle(request, await env.ASSETS.fetch(request), env, ctx);
     const headers = new Headers(response.headers);

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { billingTerms, subscriptionPlans } from '../lib/subscription-plans.mjs';
 import worker from '../worker.mjs';
 import { createSubscriptionHandler, recordSubscriptionUse, releaseSavedProject } from '../backend/subscriptions.mjs';
 import { productionCheckoutOrigin as origin } from '../lib/checkout-readiness.mjs';
@@ -24,6 +25,7 @@ function database(t) {
   sqlite.exec(readFileSync(new URL('../migrations/0001_inbox.sql', import.meta.url), 'utf8'));
   sqlite.exec(migration);
   sqlite.exec(migration);
+  sqlite.exec(readFileSync(new URL('../migrations/0003_verified_billing.sql', import.meta.url), 'utf8'));
   const DB = { prepare(sql) {
     const statement = sqlite.prepare(sql);
     return { bind(...values) { return {
@@ -42,14 +44,19 @@ function fixture(t) {
   t.after(() => assert.equal(network.mock.callCount(), 0));
   const calls = { checkouts: [], portals: [] };
   const evidence = { ...scope, merchantOwnershipConfirmed: true, productionCheckoutAvailable: true,
-    providerWebhookRegistered: true, acceptanceReleased: true, sharedAccountAvailable: true };
+    providerWebhookRegistered: true, acceptanceReleased: true, sharedAccountAvailable: true,
+    productionPortalAvailable: true, checkoutOrigin: mockOrigin, portalOrigin: mockOrigin,
+    webhookUrl: `${origin}/api/pay/webhook`, catalog: subscriptionPlans.flatMap(plan => plan.introductory
+      ? [billingTerms(plan.id, true), billingTerms(plan.id, false)] : [billingTerms(plan.id, false)]) };
+  const release = { ...scope, versionId: 'offline-version', loginVerified: true, acceptanceReleased: true,
+    dependenciesApproved: true, migrationVerified: true, editorVerified: true, lifecycleVerified: true, freePathsVerified: true };
+  const events = new Map();
+  const authority = { binding: { ...scope, checkoutOrigin: mockOrigin, portalOrigin: mockOrigin },
+    async readReleaseEvidence() { return { ...release, checkedAtMs: clock.now }; },
+    async readEvent(_scope, eventId) { return events.get(eventId); } };
   const adapter = {
     binding: { ...scope, checkoutOrigin: mockOrigin, portalOrigin: mockOrigin },
     async readProductionEvidence() { return { checkedAtMs: clock.now, ...evidence }; },
-    async verifySession(request) {
-      const userId = ({ 'test-session=alice': 'alice', 'test-session=bob': 'bob' })[request.headers.get('cookie')];
-      return userId ? { authenticated: true, userId, projectId: scope.projectId, origin } : null;
-    },
     async readCustomer(owner) { return { ...owner, customerId: `customer-${owner.userId}`, eligibleNewCustomer: true, canSubscribe: true }; },
     async createCheckout(input) {
       calls.checkouts.push(input);
@@ -62,13 +69,20 @@ function fixture(t) {
       const supplied = Buffer.from(headers.get('x-test-signature') ?? '', 'hex');
       const expected = Buffer.from(signature(rawBody), 'hex');
       if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
-      return { ...JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(rawBody)), verified: true };
+      return { deliveryMs: clock.now, ...JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(rawBody)), verified: true };
     },
   };
-  const env = { SHIPSITE_ENVIRONMENT: 'production', DB, SUBSCRIPTION_ADAPTER: adapter };
-  const handler = createSubscriptionHandler({ publicSalesAllowed: true });
+  const env = { SHIPSITE_ENVIRONMENT: 'production', NEXT_PUBLIC_SITE_URL: origin, DB, SUBSCRIPTION_ADAPTER: adapter,
+    GOOGLE_CLIENT_ID: 'offline.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'offline-only', CF_VERSION_METADATA: { id: 'offline-version' } };
+  const tokens = { alice: 'a'.repeat(43), bob: 'b'.repeat(43) };
+  for (const [user, token] of Object.entries(tokens)) {
+    sqlite.prepare('INSERT INTO vst_sessions(site_key,token_hash,user_id,email,issued_ms,expires_ms) VALUES (?,?,?,?,?,?)')
+      .run(JSON.stringify(['production', origin, env.GOOGLE_CLIENT_ID]), createHash('sha256').update(token).digest('base64url'),
+        user, `${user}@example.invalid`, initial, Date.UTC(2030, 0, 1));
+  }
+  const handler = createSubscriptionHandler({ publicSalesAllowed: true, authority });
   const request = (route, user = 'alice', headers = {}) => new Request(`${origin}/api/pay/${route}`, {
-    headers: { ...(user ? { cookie: `test-session=${user}` } : {}), ...headers },
+    headers: { ...(user ? { cookie: `__Host-vst-session=${tokens[user]}` } : {}), ...headers },
   });
   const get = (route, user, headers) => handler(request(route, user, headers), env);
   const buy = (plan = 'solo-monthly', user = 'alice') => get(`checkout?plan=${plan}`, user);
@@ -82,14 +96,73 @@ function fixture(t) {
     kind: 'paid', settled: true, chargeId: 'charge-1', cycle: 0, anchorMs: initial, startMs: initial, endMs: feb,
     amountCents: 300, currency: 'USD', terms: calls.checkouts.at(-1)?.terms, ...changes });
   const notify = (data, alter = false) => {
+    events.set(data.eventId, data);
     const raw = JSON.stringify(data, null, 2);
     return handler(new Request(`${origin}/api/pay/webhook`, { method: 'POST',
       headers: { 'x-test-signature': signature(raw) }, body: alter ? raw + ' ' : raw }), env);
   };
   const spend = (kind, operationId, frames = 6, user = 'alice') => recordSubscriptionUse(request('entitlements', user), env,
-    { kind, operationId, frames });
-  return { env, handler, adapter, evidence, clock, sqlite, calls, request, get, buy, access, event, notify, spend };
+    { kind, operationId, frames }, authority);
+  return { env, handler, adapter, authority, release, evidence, clock, sqlite, calls, request, get, buy, access, event, notify, spend };
 }
+
+test('independent release, exact catalog, callback, portal and version evidence are mandatory', async t => {
+  const f = fixture(t);
+  for (const name of ['loginVerified','acceptanceReleased','dependenciesApproved','migrationVerified','editorVerified','lifecycleVerified','freePathsVerified']) {
+    f.release[name] = false;
+    assert.equal((await f.buy()).status, 503);
+    f.release[name] = true;
+  }
+  for (const [key, value] of Object.entries({ productionPortalAvailable: false, sharedAccountAvailable: false,
+    webhookUrl: 'https://other.invalid/api/pay/webhook', portalOrigin: 'https://other.invalid', catalog: [] })) {
+    const saved = f.evidence[key];
+    f.evidence[key] = value;
+    assert.equal((await f.buy()).status, 503);
+    f.evidence[key] = saved;
+  }
+  f.release.versionId = 'old';
+  assert.equal((await f.buy()).status, 503);
+  f.release.versionId = 'offline-version';
+  f.adapter.readProductionEvidence = async () => { throw new Error('offline'); };
+  assert.equal((await f.buy()).status, 503);
+  assert.equal(f.calls.checkouts.length, 0);
+});
+
+test('refund tombstones prevent out-of-order regrant and duplicate refund spending', async t => {
+  const f = fixture(t);
+  await f.buy();
+  const refund = f.event({ eventId: 'refund', kind: 'refunded', revision: 2 });
+  assert.equal((await f.notify(refund)).status, 200);
+  assert.equal((await f.notify(f.event())).status, 200);
+  assert.equal((await f.access()).plan, 'free');
+  assert.equal(await f.spend('save', 'revoked'), false);
+  assert.equal((await (await f.notify(refund)).json()).duplicate, true);
+  assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM subscription_refunds').get().n, 1);
+});
+
+test('refund after settlement revokes access; malformed refund and stale delivery do not', async t => {
+  const f = fixture(t);
+  await f.buy();
+  await f.notify(f.event());
+  const refund = f.event({ eventId: 'refund', kind: 'refunded', revision: 2 });
+  assert.equal((await f.notify({ ...refund, amountCents: 1 })).status, 422);
+  assert.equal((await f.notify({ ...refund, deliveryMs: initial - 300001 })).status, 409);
+  assert.equal((await f.access()).plan, 'solo');
+  assert.equal((await f.notify(refund)).status, 200);
+  assert.equal((await f.access()).plan, 'free');
+  assert.equal(await f.spend('copy', 'revoked'), false);
+});
+
+test('signed envelope must match an independently read provider event', async t => {
+  const f = fixture(t);
+  await f.buy();
+  f.authority.readEvent = async () => f.event({ customerId: 'other' });
+  assert.equal((await f.notify(f.event())).status, 409);
+  assert.equal((await f.access()).plan, 'free');
+  f.authority.readEvent = async () => { throw new Error('offline'); };
+  assert.equal((await f.notify(f.event())).status, 503);
+  assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM subscription_events').get().n, 0);
+});
 
 test('worker stays closed without trusted services and respects the real site sales policy', async t => {
   const f = fixture(t);
@@ -285,8 +358,8 @@ for (const [plan, amount, uses, slots] of [['solo-yearly', 5000, 40, 20], ['pro-
     assert.equal(await f.spend('use', 'new-month'), true);
     assert.equal(await f.spend('copy', 'new-month'), true);
     assert.equal(await f.spend('save', 'new-project'), false);
-    assert.equal(await releaseSavedProject(f.request('entitlements', 'bob'), f.env, 'save-0'), false);
-    assert.equal(await releaseSavedProject(f.request('entitlements'), f.env, 'save-0'), true);
+    assert.equal(await releaseSavedProject(f.request('entitlements', 'bob'), f.env, 'save-0', f.authority), false);
+    assert.equal(await releaseSavedProject(f.request('entitlements'), f.env, 'save-0', f.authority), true);
     assert.equal(await f.spend('save', 'new-project'), true);
     const state = await f.access();
     assert.equal(state.used.usesPerMonth, 1);
