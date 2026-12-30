@@ -25,9 +25,10 @@ function setup(t,plan='solo-monthly',checkoutUrl='https://checkout.waffo.ai/stor
  const terms=eligible=>({...quoteSubscription(plan,eligible),intervalCount:1,quantity:1,trialDays:0,autoRenew:true});
  const product={published:true,storeId:binding.storeId,productId:'PROD_test',couponId:'CPN_once',intro:terms(true),standard:terms(false)};
  const trust={binding,async readProductionEvidence(scope){return {...scope,...binding,...policy,checkedAtMs:time.now,catalog:{[plan]:product}}},
-  async readCustomer(owner){return {...owner,eligibleNewCustomer:true,canSubscribe:true}}};
+  async readCustomer(owner){return {...owner,eligibleNewCustomer:policy.eligible!==false,canSubscribe:true}}};
  const calls=[];
  const client={checkout:{authenticated:{async create(opts){
+   if(Object.hasOwn(opts,'couponId')&&Object.hasOwn(opts,'allowPromotionCodes'))throw Error('conflicting coupon options');
    calls.push(opts);
    return {checkoutUrl,sessionId:'cs_example',
     expiresAt:new Date(t0+600000).toISOString()};
@@ -67,7 +68,8 @@ for(const plan of ['solo-monthly','solo-yearly','pro-monthly','pro-yearly'])test
  assert.equal(response.status,303);
  assert.equal(f.calls[0].couponId,plan==='solo-monthly'?'CPN_once':undefined);
  assert.equal(f.calls[0].withTrial,false);
- assert.equal(f.calls[0].allowPromotionCodes,false);
+ assert.equal(Object.hasOwn(f.calls[0],'allowPromotionCodes'),plan!=='solo-monthly');
+ assert.equal(f.calls[0].allowPromotionCodes,plan==='solo-monthly'?undefined:false);
  assert.equal((await f.req('checkout?plan='+plan)).status,503);
  assert.equal(f.calls.length,1);
  const charge=f.event();
@@ -134,4 +136,15 @@ test('reject untrusted, malformed and mismatched checkout destinations',async t=
    assert.equal(res.status,503);assert.equal(res.headers.get('location'),null);
    assert.equal((await f.access()).plan,'free');
  });
+});
+
+test('a returning Solo customer receives standard pricing without an intro coupon or manual discount',async t=>{
+ const f=setup(t);
+ f.policy.eligible=false;
+ await f.login();
+ assert.equal((await f.req('checkout?plan=solo-monthly&offer=solo-monthly-intro')).status,409);
+ assert.equal(f.calls.length,0);
+ assert.equal((await f.req('checkout?plan=solo-monthly')).status,303);
+ assert.equal(Object.hasOwn(f.calls[0],'couponId'),false);
+ assert.equal(f.calls[0].allowPromotionCodes,false);
 });

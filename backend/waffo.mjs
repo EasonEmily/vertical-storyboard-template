@@ -74,8 +74,9 @@ export function pancakeAdapter(env,client,trust){
      .bind(id,storeId,userId,customerId,terms.planId,product.productId,Number(intro),now,now+660000,storeId,userId,now).run();
     if(slot.meta?.changes!==1)return null;
     const response=await client.checkout.authenticated.create({
-      buyerIdentity:customerId,productId:product.productId,currency:'USD',withTrial:false,allowPromotionCodes:false,
-      ...(intro?{couponId:product.couponId}:{}),orderMerchantExternalId:id,expiresInSeconds:600,
+      buyerIdentity:customerId,productId:product.productId,currency:'USD',withTrial:false,
+      // Waffo rejects couponId alongside allowPromotionCodes, even when false.
+      ...(intro?{couponId:product.couponId}:{allowPromotionCodes:false}),orderMerchantExternalId:id,expiresInSeconds:600,
       metadata:{project,ref:id,plan:terms.planId},successUrl:scope.origin+'/pricing/?checkout=success'
     });
     const until=Date.parse(response.expiresAt);
