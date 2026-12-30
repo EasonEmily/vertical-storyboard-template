@@ -1,0 +1,41 @@
+name: Verify VST billing without credentials
+on:
+  push:
+    branches: ['codex/vst-billing-ci-20261231']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline billing tests
+        run: node --test tests/*.test.mjs
+      - name: Install pinned dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify the installed Pancake SDK surface without a merchant connection
+        run: |
+          node --input-type=module <<'JS'
+          import {WaffoPancake} from '@waffo/pancake-ts';
+          import {generateKeyPairSync} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+          const client=new WaffoPancake({merchantId:'MER_OfflineFixture',privateKey:privateKey.export({format:'pem',type:'pkcs8'})});
+          for (const method of [client.checkout.authenticated.create,client.auth.issueSessionToken,client.webhooks.verify]) assert.equal(typeof method,'function');
+          assert.ok(!JSON.parse((await import('node:fs')).readFileSync('lib/site-config.json')).publicSalesAllowed);
+          JS
+      - name: Validate frontend
+        run: node node_modules/typescript/bin/tsc --noEmit
+      - name: Build static export
+        run: npm run build
+      - name: Check the production bundle without deployment
+        run: node node_modules/wrangler/bin/wrangler.js deploy --env production --dry-run --outdir /tmp/vst-bundle
