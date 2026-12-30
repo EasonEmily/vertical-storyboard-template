@@ -136,8 +136,8 @@ test('session, parameter whitelist, cross-site requests and restricted offers ar
 });
 
 for (const [plan, initialAmount, renewalAmount, interval, introductoryCycles] of [
-  ['solo-monthly', 300, 500, 'month', 1], ['solo-yearly', 5000, 5000, 'year', 0],
-  ['pro-monthly', 900, 900, 'month', 0], ['pro-yearly', 9000, 9000, 'year', 0],
+  ['solo-monthly', 300, 500, 'month', 1], ['solo-yearly', 4000, 4000, 'year', 0],
+  ['pro-monthly', 900, 900, 'month', 0], ['pro-yearly', 7200, 7200, 'year', 0],
 ]) test(`${plan}: checkout and notification must match the full billing schedule`, async t => {
   const f = fixture(t);
   const status = await f.get('status');
@@ -270,7 +270,7 @@ test('out-of-order renewals need the original payment; delayed cancellation bloc
   assert.equal((await f.access()).plan, 'free');
 });
 
-for (const [plan, amount, uses, slots] of [['solo-yearly', 5000, 40, 20], ['pro-yearly', 9000, 120, 80]]) {
+for (const [plan, amount, uses, slots] of [['solo-yearly', 4000, 40, 20], ['pro-yearly', 7200, 120, 80]]) {
   test(`${plan}: frame, monthly use, copy and persistent saved project limits`, async t => {
     const f = fixture(t);
     await f.buy(plan);
