@@ -1,6 +1,5 @@
 import { Section, Plans, Faq } from '@/components/Layout';
 import { SiteHeader, SiteFooter } from '@/components/site/SiteChrome';
-import { AccountArea } from '@/components/AccountArea';
 import { PlanChoice } from '@/components/ShipsitePlanAction';
 import { subscriptionPlans } from '@/lib/subscription-plans.mjs';
 import type { NativeRouteProps } from './registry';
@@ -13,9 +12,8 @@ export default function Pricing(props: NativeRouteProps) {
   const { content, config } = props, ui = uiStringsFor(config.language);
   const action = content.ctas?.[0];
   return <><SiteHeader {...props} /><main id="main" className="inner pricing">
-    <Section level={1} band title={content.h1}>
+    <Section id="account" level={1} band title={content.h1}>
       <p>{inline(content.heroText)}</p>
-      <div id="account" className="pricing-account"><AccountArea layout="list" /></div>
     </Section>
     {content.sections.map(s => <Section key={s.id} title={s.title} id={s.id}>
       <p>{inline(s.body)}</p>
