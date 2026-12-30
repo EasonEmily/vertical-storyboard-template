@@ -240,6 +240,7 @@ async function notification(ctx, request) {
   // caller's JSON here or infer the provider from a request header.
   const event = await ctx.adapter.verifyNotification({ scope: ctx.scope, headers: request.headers, rawBody });
   if (!event || event.verified !== true) return fail('invalid_signature', 401);
+  if (event.ignored === true && same(event,ctx.scope)) return reply({received:true,ignored:true});
   if (!same(event, ctx.scope) || ![event.eventId, event.checkoutId, event.subscriptionId,
       event.customerId, event.userId].every(id) || !Number.isSafeInteger(event.revision) || event.revision < 0 ||
       !timestamp(event.occurredAtMs) || event.occurredAtMs > Date.now() ||

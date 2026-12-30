@@ -1,3 +1,4 @@
+import { withPancake } from './backend/waffo.mjs';
 import { visitorAuth } from './backend/visitor-auth.mjs';
 import {inbox} from './backend/inbox.mjs';
 import { createSubscriptionHandler } from './backend/subscriptions.mjs';
@@ -455,7 +456,10 @@ export default {
     const url=new URL(request.url);
     if (url.pathname === "/api/_site/events" || url.pathname === "/api/_site/events/") return handleSiteEvents(request, env);
     if (url.pathname.startsWith('/api/auth/')) return visitorAuth(request, env);
-    if (url.pathname.startsWith('/api/pay/')) return subscriptions(request, env);
+    if (url.pathname.startsWith('/api/pay/')) {
+      try { return await subscriptions(request, await withPancake(env)); }
+      catch { return Response.json({error:'checkout_unavailable'},{status:503,headers:{'Cache-Control':'private, no-store'}}); }
+    }
     if(url.pathname.startsWith('/api/')) return inbox(request,env);
     const response = await retainedStyle(request, await env.ASSETS.fetch(request), env, ctx);
     const headers = new Headers(response.headers);
