@@ -351,11 +351,64 @@ export async function releaseSavedProject(request, env, projectKey) {
   } catch { return false; }
 }
 
+async function editor(ctx,request,userId) {
+  const period=await activePeriod(ctx,userId,Date.now());
+  const plan=getSubscriptionPlan(period?.plan_id);
+  if(!plan) return fail('subscription_required',403);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([ctx.key,userId])));
+  const library=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  if(request.method==='GET')return reply({library,plan:plan.tier});
+  if(request.headers.get('Origin')!==ctx.scope.origin || request.headers.get('X-Requested-With')!=='fetch' ||
+    request.headers.get('Content-Type')!=='application/json') return fail('forbidden',403);
+  const length=Number(request.headers.get('Content-Length'));
+  if(!Number.isSafeInteger(length)||length<1||length>1024)return fail('size',413);
+  const op=await request.json().catch(()=>null);
+  const uuid=s=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(s);
+  if(!op || op.library!==library || !uuid(op.id))return fail('invalid_item',400);
+  const {kind,key}=op;
+  const db=ctx.db, now=Date.now(), who=[ctx.key,userId];
+  const active=`EXISTS(SELECT 1 FROM subscription_paid_periods WHERE scope=? AND user_id=? AND event_id=? AND start_ms<=? AND end_ms>?)`;
+  const check=[...who,period.event_id,now,now];
+  const bucket=monthlyBucket(period.anchor_ms,now);
+  let result;
+  if(['folder','preset'].includes(kind)){
+    if(plan.tier!=='pro')return fail('pro_required',403);
+    result=op.remove===true
+      ?await db.prepare('DELETE FROM editor_tools WHERE scope=? AND user_id=? AND kind=? AND item_id=?').bind(...who,kind,op.id).run()
+      :await db.prepare(`INSERT INTO editor_tools SELECT ?,?,?,? WHERE ${active}
+        AND (SELECT COUNT(*) FROM editor_tools WHERE scope=? AND user_id=? AND kind=?)<? ON CONFLICT DO NOTHING`)
+        .bind(...who,kind,op.id,...check,...who,kind,kind==='folder'?20:12).run();
+  }else if(kind==='save' && op.remove===true){
+    result=await db.prepare("DELETE FROM subscription_usage WHERE scope=? AND user_id=? AND kind='save' AND operation_id=?")
+      .bind(...who,op.id).run();
+  }else if(kind==='save'||kind==='copy'){
+    if(kind==='copy'&&!uuid(key))return fail('invalid_source',400);
+    // One statement reserves the new project and its copy allowance together.
+    const copy=kind==='copy';
+    const count="SELECT COUNT(*) FROM subscription_usage WHERE scope=? AND user_id=? AND kind=? AND bucket_ms=?";
+    const source="SELECT 1 FROM subscription_usage WHERE scope=? AND user_id=? AND kind='save' AND operation_id=?";
+    result=await db.prepare(`WITH slots(k,b) AS (SELECT 'save',0 UNION ALL SELECT 'copy',? WHERE ?=1)
+      INSERT INTO subscription_usage SELECT ?,?,k,?,b,? FROM slots
+      WHERE ${active} AND (${count})<? AND (?=0 OR (EXISTS(${source}) AND (${count})<?))
+      AND NOT EXISTS (SELECT 1 FROM subscription_usage WHERE scope=? AND user_id=? AND operation_id=?)`)
+      .bind(bucket,Number(copy),...who,op.id,now,...check,...who,'save',0,plan.limits.savedProjects,
+        Number(copy),...who,copy?key:'',...who,'copy',bucket,plan.limits.copiesPerMonth,...who,op.id).run();
+    if(result.meta?.changes===(copy?2:1))return reply({ok:true});
+    return fail('project_or_copy_limit',409);
+  }else if(kind==='export'&&uuid(key)){
+    result=await db.prepare(`INSERT INTO subscription_usage SELECT ?,?,'use',?,?,? WHERE ${active}
+      AND EXISTS (SELECT 1 FROM subscription_usage WHERE scope=? AND user_id=? AND kind='save' AND operation_id=?)
+      AND (SELECT COUNT(*) FROM subscription_usage WHERE scope=? AND user_id=? AND kind='use' AND bucket_ms=?)<?
+      ON CONFLICT DO NOTHING`).bind(...who,op.id,bucket,now,...check,...who,key,...who,bucket,plan.limits.usesPerMonth).run();
+  }else return fail('invalid_operation',400);
+  return result.meta?.changes===1 ? reply({ok:true}) : fail('limit_or_missing_item',409);
+}
+
 async function dispatch(request, env, ctx) {
   const url = new URL(request.url);
-  const route = /^\/api\/pay\/(status|checkout|portal|entitlements|webhook)\/?$/.exec(url.pathname)?.[1];
+  const route = /^\/api\/pay\/(status|checkout|portal|entitlements|webhook|editor)\/?$/.exec(url.pathname)?.[1];
   if (!route) return fail('not_found', 404);
-  if (request.method !== (route === 'webhook' ? 'POST' : 'GET')) return fail('method', 405);
+  if (!(route==='editor' && request.method==='POST') && request.method !== (route === 'webhook' ? 'POST' : 'GET')) return fail('method', 405);
   if (route !== 'checkout' && url.search) return fail('invalid_parameters', 400);
   if (!['status', 'checkout'].includes(route) && !(await ownership(ctx))) return fail();
   if (route === 'webhook') return notification(ctx, request);
@@ -372,6 +425,7 @@ async function dispatch(request, env, ctx) {
       plans: subscriptionPlans.map(plan => terms(plan.id, customer?.eligible === true)) });
   }
   if (!userId) return fail('login_required', 401);
+  if (route === 'editor') return editor(ctx,request,userId);
   if (route === 'checkout') return checkout(ctx, userId, url);
   if (route === 'portal') return portal(ctx, userId);
   return reply(await entitlement(ctx, userId));

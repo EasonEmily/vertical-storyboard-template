@@ -24,7 +24,7 @@ function database(t) {
   sqlite.exec(readFileSync(new URL('../migrations/0001_inbox.sql', import.meta.url), 'utf8'));
   sqlite.exec(migration);
   sqlite.exec(migration);
-  for (const path of ['0004_subscription_refunds.sql']) {
+  for (const path of ['0004_subscription_refunds.sql','0005_editor_tools.sql']) {
     const next=readFileSync(new URL('../migrations/'+path,import.meta.url),'utf8');
     sqlite.exec(next);sqlite.exec(next);
   }
@@ -323,4 +323,35 @@ test('signed partial refunds are idempotent and a full refund revokes the matchi
     occurredAtMs:feb,startMs:feb,endMs:mar,amountCents:500});
   assert.equal((await f.notify(renewed)).status,200);
   assert.equal((await f.access()).plan,'solo');
+});
+
+for(const tier of ['solo','pro'])test(tier+' editor grants are bound to account, period, quota, and operation',async t=>{
+ const f=fixture(t);
+ await f.buy(tier+'-monthly');
+ await f.notify(f.event({amountCents:tier==='pro'?900:300}));
+ const library=(await (await f.get('editor')).json()).library;
+ assert.equal(library.length,64);
+ const cmd=async(kind,id=crypto.randomUUID(),extra={},user='alice')=>{
+  const body=JSON.stringify({kind,id,library,...extra});
+  return f.handler(new Request(origin+'/api/pay/editor',{method:'POST',headers:{
+   'cookie':'test-session='+user,Origin:origin,'Content-Type':'application/json',
+   'X-Requested-With':'fetch','Content-Length':String(body.length)},body}),f.env);
+ };
+ const id=crypto.randomUUID();
+ assert.equal((await cmd('save',id)).status,200);
+ assert.equal((await cmd('copy',undefined,{key:id},'bob')).status,403);
+ assert.equal((await cmd('copy',undefined,{key:crypto.randomUUID()})).status,409);
+ assert.equal((await cmd('copy',undefined,{key:id})).status,200);
+ const job=crypto.randomUUID();
+ assert.equal((await cmd('export',job,{key:id})).status,200);
+ assert.equal((await cmd('export',job,{key:id})).status,409);
+ assert.deepEqual((await f.access()).used,{usesPerMonth:1,copiesPerMonth:1,savedProjects:2});
+ for(const [kind,limit] of [['folder',20],['preset',12]]){
+   const result=await Promise.all(Array.from({length:limit+1},()=>cmd(kind)));
+   assert.equal(result.filter(r=>r.ok).length,tier==='pro'?limit:0);
+ }
+ assert.equal((await cmd('save',id,{remove:true})).status,200);
+ assert.equal((await cmd('export',undefined,{key:id})).status,409);
+ f.clock.now=feb;
+ assert.equal((await cmd('save')).status,403);
 });

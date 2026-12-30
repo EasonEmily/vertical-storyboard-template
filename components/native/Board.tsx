@@ -5,6 +5,7 @@ import type {UiStrings} from '@/lib/ui-strings';
 import {flushSync} from 'react-dom';
 import {compose,readPhoto} from './paper';
 import {ReviewFields,ReviewPrintSheet,reviewExample,reviewForPrint,type ReviewShot} from './TikTokReview';
+import {SavedProjects} from './SavedProjects';
 import styles from './tiktok-review.module.css';
 
 type Sheet={frames:number;paper:string;shots:ReviewShot[]};
@@ -103,6 +104,8 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:U
     </div>)}
    </div>
    </fieldset>
+   {!tiktok&&<SavedProjects sheet={board} disabled={busy} open={next=>change(next)}
+    prepare={async s=>(await compose(s.shots.slice(0,s.frames),ui,()=>{},s.paper)).blob}/>}
    <div className="finish">
     <PrimaryAction data-tool-run="board" aria-disabled={busy} onClick={()=>output(true)}>{state==='working'?ui.generating:loading!==undefined?ui.reading:filled?ui.filled:ui.blank}</PrimaryAction>
     <button disabled={busy} onClick={()=>open?show(false):output(false)}>{open?ui.close:ui.preview}</button>
