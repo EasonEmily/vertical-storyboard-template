@@ -1,11 +1,10 @@
+import {authenticatedCheckoutOrigin,checkoutOrigin as origin,portalOrigin as portal} from './waffo-checkout.mjs';
 import {readVisitor} from './visitor-auth.mjs';
 import {productionCheckoutOrigin} from '../lib/checkout-readiness.mjs';
 import {quoteSubscription} from '../lib/subscription-plans.mjs';
 
 const project='prj_d4b03752-417';
 const decoder=new TextDecoder('utf-8',{fatal:true});
-const origin='https://checkout.waffo.ai';
-const portal='https://pancake.waffo.ai';
 function cents(s) {
   if(typeof s!=='string'||!/^\d{1,9}(?:\.\d{1,2})?$/.test(s))return null;
   const [units,fraction='']=s.split('.');
@@ -79,11 +78,11 @@ export function pancakeAdapter(env,client,trust){
       ...(intro?{couponId:product.couponId}:{}),orderMerchantExternalId:id,expiresInSeconds:600,
       metadata:{project,ref:id,plan:terms.planId},successUrl:scope.origin+'/pricing/?checkout=success'
     });
-    const url=new URL(response.checkoutUrl);
     const until=Date.parse(response.expiresAt);
-    if(url.origin!==origin||url.username||url.password||!url.hash.startsWith('#token=')||
-       !response.sessionId||!url.pathname.endsWith('/'+response.sessionId)||until<=now||until>now+660000||!Number.isFinite(until))return null;
-    return {...input,checkoutId:id,createdAtMs:now,expiresAtMs:until,url:url.href};
+    if(!authenticatedCheckoutOrigin(response.checkoutUrl,response.sessionId)||
+       until<=now||until>now+660000||!Number.isFinite(until))return null;
+    return {...input,checkoutId:id,createdAtMs:now,expiresAtMs:until,
+      providerSessionId:response.sessionId,url:response.checkoutUrl};
   },
   async createPortal(input){
     if(input.customerId!==await buyerFor(input.userId))return null;

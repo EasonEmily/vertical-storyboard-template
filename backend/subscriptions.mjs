@@ -1,3 +1,4 @@
+import { authenticatedCheckoutOrigin, checkoutOrigin as waffoCheckoutOrigin } from './waffo-checkout.mjs';
 import { checkoutHandoff } from '../lib/shipsite-checkout.mjs';
 import { productionCheckoutOrigin } from '../lib/checkout-readiness.mjs';
 import { getSubscriptionPlan, quoteSubscription, subscriptionPlans } from '../lib/subscription-plans.mjs';
@@ -166,7 +167,12 @@ async function checkout(ctx, userId, url) {
   if (!same(hosted, owner) || !id(hosted.checkoutId) || !same(hosted.terms, expected) ||
       !timestamp(hosted.createdAtMs) || !timestamp(hosted.expiresAtMs) || hosted.createdAtMs > now ||
       hosted.expiresAtMs <= now || hosted.expiresAtMs <= hosted.createdAtMs) return fail();
-  const redirect = hostedRedirect(hosted.url, ctx.checkoutOrigin);
+  let expectedOrigin = ctx.checkoutOrigin;
+  if (ctx.scope.providerId === 'waffo' && expectedOrigin === waffoCheckoutOrigin) {
+    expectedOrigin = authenticatedCheckoutOrigin(hosted.url, hosted.providerSessionId);
+    if (!expectedOrigin) return fail();
+  }
+  const redirect = hostedRedirect(hosted.url, expectedOrigin);
   if (redirect.status !== 303) return redirect;
   const intro = expected.introductoryCycles === 1 ? 1 : 0;
   // A second connection cannot replace a checkout's owner or reserve a

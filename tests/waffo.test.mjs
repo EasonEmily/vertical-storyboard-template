@@ -7,7 +7,7 @@ import {productionCheckoutOrigin as origin} from '../lib/checkout-readiness.mjs'
 import {quoteSubscription} from '../lib/subscription-plans.mjs';
 import {createSubscriptionHandler} from '../backend/subscriptions.mjs';
 
-function setup(t,plan='solo-monthly') {
+function setup(t,plan='solo-monthly',checkoutUrl='https://checkout.waffo.ai/store/test/checkout/cs_example#token=fixture') {
  const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
  for(const file of ['0002_subscriptions','0003_visitor_sessions','0004_subscription_refunds','0005_editor_tools','0006_waffo_checkout']){
    const mig=readFileSync(new URL('../migrations/'+file+'.sql',import.meta.url),'utf8');
@@ -29,7 +29,7 @@ function setup(t,plan='solo-monthly') {
  const calls=[];
  const client={checkout:{authenticated:{async create(opts){
    calls.push(opts);
-   return {checkoutUrl:'https://checkout.waffo.ai/store/test/checkout/cs_example#token=fixture',sessionId:'cs_example',
+   return {checkoutUrl,sessionId:'cs_example',
     expiresAt:new Date(t0+600000).toISOString()};
  }}},auth:{async issueSessionToken({buyerIdentity,storeId,purpose}){
     assert.equal(buyerIdentity,calls[0].buyerIdentity);assert.equal(purpose,'portal');
@@ -42,7 +42,7 @@ function setup(t,plan='solo-monthly') {
  env.SUBSCRIPTION_ADAPTER=pancakeAdapter(env,client,trust);
  const handler=createSubscriptionHandler({publicSalesAllowed:true});
  const value='a'.repeat(43);
- const req=(path,opts={})=>handler(new Request(origin+'/api/pay/'+path,{headers:{cookie:'__Host-vst-session='+value},...opts}),env);
+ const req=(path,opts={})=>handler(new Request(origin+'/api/pay/'+path,{...opts,headers:{cookie:'__Host-vst-session='+value,...opts.headers}}),env);
  const login=async()=>{
    const hash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))).toString('base64url');
    sql.prepare('INSERT INTO visitor_sessions VALUES (?,?,?,?,?)').run(hash,origin,'person','me@example.invalid',t0+400*86400000);
@@ -107,4 +107,31 @@ test('callback address, catalog and price mismatches fail before SDK checkout',a
  f.product.published=true;f.product.intro.initialAmountCents=200;
  assert.equal((await f.req('checkout?plan=solo-monthly')).status,503);
  assert.equal(f.calls.length,0);
+});
+
+for (const host of ['pancake.waffo.ai','checkout.waffo.ai']) {
+ for (const inline of [false,true]) test('authenticated checkout on '+host+' inline='+inline,async t=>{
+   const url='https://'+host+'/store/my-store-abc123/checkout/cs_example#token=abc.123.test';
+   const f=setup(t,'solo-monthly',url);await f.login();
+   const res=await f.req('checkout?plan=solo-monthly',{headers:inline?{'X-Shipsite-Checkout':'inline-v1'}:{}});
+   assert.equal(res.status,inline?200:303);
+   assert.match(res.headers.get('cache-control'),/no-store/);
+   assert.equal(inline?(await res.json()).redirect:res.headers.get('location'),url);
+   assert.equal((await f.access()).plan,'free');
+ });
+}
+test('reject untrusted, malformed and mismatched checkout destinations',async t=>{
+ const valid='https://pancake.waffo.ai/store/test/checkout/cs_example#token=fixture';
+ for(const url of [
+   valid.replace('https:','http:'),valid.replace('.ai/','.ai.invalid/'),
+   valid.replace('.ai/','.ai:8080/'),valid.replace('pancake','account@pancake'),
+   valid.replace('cs_example','cs_other'),valid.replace('/checkout/','/portal/'),
+   valid.replace('#token=fixture',''),valid.replace('fixture',''),
+   valid.replace('#token','?next=other#token'),valid.replace('pancake','checkout').replace('cs_example','cs_wrong')
+ ])await t.test(url,async tt=>{
+   const f=setup(tt,'solo-monthly',url);await f.login();
+   const res=await f.req('checkout?plan=solo-monthly');
+   assert.equal(res.status,503);assert.equal(res.headers.get('location'),null);
+   assert.equal((await f.access()).plan,'free');
+ });
 });
