@@ -92,7 +92,8 @@ export function billingOf(value: unknown, now = Date.now()): Billing | null {
 export type AccountUser = { email: string; name: string | null; picture: string | null };
 export type Account = (
   | { status: "loading" }
-  | { status: "signed-out"; signInReady: boolean }
+  | { status: "signed-out"; signInReady: boolean; configResult?: string; sessionResult?: string }
+  | { status: "unavailable"; configResult?: string; sessionResult: string }
   | { status: "signed-in"; user: AccountUser; plan: string; subscription: boolean; billing?: Billing | null; waiting?: boolean }
 ) & { quotes?: CheckoutQuote[] | null };
 
@@ -134,12 +135,17 @@ function clearSessionHint(): void {
   try { document.cookie = `${HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`; } catch { /* no cookie access */ }
 }
 
+function sessionFlags(body: Record<string, unknown>) {
+  const data = record(body.data) ? body.data : body;
+  return [body.signedIn, body.authenticated, data.signedIn, data.authenticated]
+    .filter(flag => flag !== undefined);
+}
+
 /** The signed-in user in an account answer, whatever its envelope ({data: …}, signedIn or authenticated). */
 export function accountOf(body: unknown): { user: AccountUser; plan: string; subscription: boolean } | null {
   if (!record(body)) return null;
   const data = record(body.data) ? body.data : body;
-  const flags = [body.signedIn, body.authenticated, data.signedIn, data.authenticated]
-    .filter(flag => flag !== undefined);
+  const flags = sessionFlags(body);
   if (!flags.length || flags.some(flag => flag !== true)) return null;
   const raw = record(data.user) ? data.user : null;
   const address = raw?.email ?? data.email;
@@ -155,11 +161,43 @@ export function accountOf(body: unknown): { user: AccountUser; plan: string; sub
   };
 }
 
-async function readJson(path: string): Promise<Record<string, unknown> | null> {
+type AuthPath = '/api/auth/config' | '/api/auth/me' | '/api/auth/logout';
+type AuthReply = { status: number; result: string; body: Record<string, unknown> | null };
+
+// The visitor API uses these exact, slashless paths on the current origin.
+// Keep only status and a bounded response category for diagnostics, never
+// response text, cookies, account details or OAuth parameters. HTML is evidence
+// of an unexpected response, not proof of which deployment layer served it.
+async function authJson(path: AuthPath): Promise<AuthReply> {
+  const logout = path === '/api/auth/logout';
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  let status = 0;
+  try {
+    const response = await fetch(path, {
+      method: logout ? 'POST' : 'GET', mode: 'same-origin', credentials: 'same-origin',
+      headers: logout ? { accept: 'application/json', 'x-requested-with': 'fetch' } : { accept: 'application/json' },
+      cache: 'no-store', redirect: 'error', signal: controller.signal,
+    });
+    status = response.status;
+    const media = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+    const kind = media === 'application/json' ? 'json' : media === 'text/html' ? 'html' : media ? 'other' : 'no-type';
+    const result = `http-${status}-${kind}`;
+    if (response.redirected || !response.ok || kind !== 'json') return { status, result, body: null };
+    const body: unknown = await response.json();
+    return record(body) ? { status, result, body } : { status, result: `${result}-invalid-object`, body: null };
+  } catch (error) {
+    const result = controller.signal.aborted ? 'timeout' : error instanceof SyntaxError ? `http-${status}-invalid-json` : 'network-or-redirect';
+    return { status, result, body: null };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+async function readJson(path: '/api/pay/status' | '/api/pay/entitlements'): Promise<Record<string, unknown> | null> {
   try {
     const response = await fetch(path, { method: 'GET', mode: 'same-origin', credentials: 'same-origin',
       headers: { accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) });
-    if (path === '/api/auth/me' && response.status === 401) clearSessionHint();
     if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('application/json')) return null;
     // This marker is added by checkoutHandoff only after site-specific
     // production evidence and acceptance have passed the server gate.
@@ -179,13 +217,22 @@ export function safeReturnTo(value: string, origin: string): string {
       /[\\\x00-\x1f\x7f]/.test(value)) return '/';
   try {
     const page = new URL(value, origin);
-    return page.origin === origin && page.pathname === path ? page.pathname + page.search : '/';
+    if (page.origin !== origin || page.pathname !== path) return '/';
+    // Never replay callback credentials or a nested redirect instruction.
+    // Preserve ordinary page parameters and simple local section anchors.
+    for (const key of Array.from(page.searchParams.keys())) {
+      if (/^(?:returnTo|next|redirect|redirect_uri|code|state|token|access_token|id_token|session_id)$/i.test(key)) {
+        page.searchParams.delete(key);
+      }
+    }
+    const anchor = /^#[a-z0-9_-]+$/i.test(page.hash) ? page.hash : '';
+    return page.pathname + page.search + anchor;
   } catch { return '/'; }
 }
 
 function currentPage(): string {
-  const { pathname, search, origin } = window.location;
-  return safeReturnTo(pathname + search, origin);
+  const { pathname, search, hash, origin } = window.location;
+  return safeReturnTo(pathname + search + hash, origin);
 }
 
 function googleSignInHref(page: string): string {
@@ -197,31 +244,57 @@ function checkoutReturn() {
   return values.length === 1 ? values[0] : '';
 }
 
-async function readAccount(): Promise<Account> {
+async function readAccount(version: number): Promise<void> {
   // A callback can establish an HttpOnly session without a readable hint.
-  // Checkout readiness is independent of authentication, including in preview.
+  // Start both visitor reads immediately, independently of checkout readiness.
   const hinted = hasSessionHint();
-  const session = readJson('/api/auth/me');
-  const statusRequest = readJson('/api/pay/status');
-  const identity = accountOf(await session);
+  const sessionRequest = authJson('/api/auth/me');
+  const configRequest = authJson('/api/auth/config');
+  const session = await sessionRequest;
+  if (version !== generation) return;
+  if (session.status === 401) clearSessionHint();
+  const identity = accountOf(session.body);
   if (!identity) {
-    const [config, status] = await Promise.all([readJson('/api/auth/config'), statusRequest]);
-    const signInReady = config?.sign_in_ready === true;
-    return { status: 'signed-out', signInReady,
-      quotes: signInReady && !hinted && status?.signedIn === false ? quotesOf(status) : null };
+    const config = await configRequest;
+    if (version !== generation) return;
+    const signInReady = config.body?.sign_in_ready === true;
+    const configResult = !config.body ? config.result : signInReady ? 'ready' :
+      config.body.sign_in_ready === false ? 'disabled' : 'invalid-config';
+    const flags = session.body ? sessionFlags(session.body) : [];
+    // An unreadable session isn't a confirmed logout. In particular, an HTML
+    // fallback or a 405 must not masquerade as a successful guest response.
+    if (session.status !== 401 && !(flags.length && flags.every(flag => flag === false))) {
+      publish({ status: 'unavailable', configResult,
+        sessionResult: session.body ? 'invalid-session' : session.result });
+      return;
+    }
+    const guest: Account = { status: 'signed-out', signInReady, configResult,
+      sessionResult: session.result, quotes: null };
+    publish(guest);
+    // Optional sales must not delay Google sign-in or hold up a subsequent
+    // session refresh. Never publish late quotes over a newer account.
+    if (signInReady && !hinted) {
+      void readJson('/api/pay/status').then(status => {
+        if (version !== generation || current !== guest || status?.signedIn !== false) return;
+        const quotes = quotesOf(status);
+        if (quotes) publish({ ...guest, quotes });
+      });
+    }
+    return;
   }
   // Management and already-paid access stay available independently of
   // whether the site is currently accepting new subscriptions.
-  const [entitlements, status] = await Promise.all([readJson('/api/pay/entitlements'), statusRequest]);
+  const [entitlements, status] = await Promise.all([readJson('/api/pay/entitlements'), readJson('/api/pay/status')]);
+  if (version !== generation) return;
   const billing = billingOf(entitlements);
   const returned = checkoutReturn();
   const waiting = !!billing && !billing.period && (billing.state === 'pending' || billing.state === 'processing' ||
     (billing.state === 'none' && ['success', 'completed', 'paid'].includes(returned)));
   const mayBuy = status?.signedIn === true && !!identity.user.email && !!billing && !billing.period && !waiting &&
     !billing.subscription && (billing.state === 'none' || billing.state === 'expired');
-  return { status: 'signed-in', user: identity.user, billing, waiting,
+  publish({ status: 'signed-in', user: identity.user, billing, waiting,
     subscription: billing?.subscription === true, plan: billing?.period?.plan.tier ?? 'free',
-    quotes: mayBuy ? quotesOf(status) : null };
+    quotes: mayBuy ? quotesOf(status) : null });
 }
 
 /** The account as last read (loading until the first read ends). */
@@ -233,10 +306,8 @@ export function accountNow(): Account {
 export function refreshAccount(): Promise<void> {
   if (pending) return pending;
   const version = ++generation;
-  pending = readAccount().then(next => {
-    if (version === generation) publish(next);
-  }).catch(() => {
-    if (version === generation) publish({ status: 'signed-out', signInReady: false });
+  pending = readAccount(version).catch(() => {
+    if (version === generation) publish({ status: 'unavailable', sessionResult: 'client-error' });
   }).finally(() => { if (version === generation) pending = null; });
   return pending;
 }
@@ -246,16 +317,14 @@ export async function signOut(): Promise<void> {
   const version = ++generation;
   publish(initial);
   pending = (async () => {
-    try {
-      const response = await fetch('/api/auth/logout', { method: 'POST', mode: 'same-origin', credentials: 'same-origin',
-        headers: { accept: 'application/json', 'x-requested-with': 'fetch' }, cache: 'no-store',
-        redirect: 'error', signal: AbortSignal.timeout(8000) });
-      if (response.ok && response.headers.get('content-type')?.includes('application/json')) clearSessionHint();
-    } catch { /* Query the actual session below, never assume logout succeeded. */ }
+    const response = await authJson('/api/auth/logout');
     if (version !== generation) return;
-    const next = await readAccount();
-    if (version === generation) publish(next);
-  })().finally(() => { if (version === generation) pending = null; });
+    if (response.body?.ok === true) clearSessionHint();
+    // Even a failed POST must be followed by a fresh server session read.
+    await readAccount(version);
+  })().catch(() => {
+    if (version === generation) publish({ status: 'unavailable', sessionResult: 'client-error' });
+  }).finally(() => { if (version === generation) pending = null; });
   return pending;
 }
 
@@ -363,9 +432,11 @@ export function AccountAreaView({ account, layout = "menu", labels, planName, pr
     const syncPage = () => { setHere(currentPage()); setReturned(checkoutReturn()); };
     syncPage();
     window.addEventListener('popstate', syncPage);
+    window.addEventListener('hashchange', syncPage);
     window.addEventListener('pageshow', syncPage);
     return () => {
       window.removeEventListener('popstate', syncPage);
+      window.removeEventListener('hashchange', syncPage);
       window.removeEventListener('pageshow', syncPage);
     };
   }, []);
@@ -382,10 +453,17 @@ export function AccountAreaView({ account, layout = "menu", labels, planName, pr
   if (account.status !== "signed-in") {
     const ready = account.status === "signed-out" && account.signInReady;
     return (
-      <div ref={root} className={className} data-shipsite-account="signed-out" style={layout === "list" ? look.list : look.area}>
+      <div ref={root} className={className} data-shipsite-account={account.status === 'unavailable' ? 'unavailable' : 'signed-out'}
+        data-shipsite-auth-config={account.status === 'loading' ? 'loading' : account.configResult}
+        data-shipsite-auth-session={account.status === 'loading' ? 'loading' : account.sessionResult}
+        style={layout === "list" ? look.list : look.area}>
         {ready
-          ? <a href={googleSignInHref(here)} data-shipsite-google-login="true" rel="nofollow" style={look.signIn}
-              onClick={event => { event.currentTarget.href = googleSignInHref(currentPage()); }}>{words.signIn}</a>
+          ? <a href={googleSignInHref(here)} data-shipsite-google-login="true" rel="nofollow noopener" style={look.signIn}
+              onClick={event => {
+                event.currentTarget.href = googleSignInHref(currentPage());
+                // Google authorization must not be loaded inside the preview frame.
+                if (window.self !== window.top) event.currentTarget.target = '_blank';
+              }}>{words.signIn}</a>
           : <button type="button" disabled data-shipsite-google-login="true" style={{ ...look.signIn, ...look.disabled }}>{account.status === "loading" ? words.signIn : words.comingSoon}</button>}
       </div>
     );
