@@ -243,7 +243,7 @@ async function notification(ctx, request) {
   if (!same(event, ctx.scope) || ![event.eventId, event.checkoutId, event.subscriptionId,
       event.customerId, event.userId].every(id) || !Number.isSafeInteger(event.revision) || event.revision < 0 ||
       !timestamp(event.occurredAtMs) || event.occurredAtMs > Date.now() ||
-      !['paid', 'failed', 'canceled', 'expired'].includes(event.kind)) return fail('invalid_notification', 400);
+      !['paid', 'failed', 'canceled', 'expired','refunded'].includes(event.kind)) return fail('invalid_notification', 400);
   const checkout = await ctx.db.prepare(`SELECT * FROM subscription_checkouts
     WHERE scope = ? AND checkout_id = ? AND user_id = ? AND customer_id = ?`)
     .bind(ctx.key, event.checkoutId, event.userId, event.customerId).first();
@@ -252,6 +252,28 @@ async function notification(ctx, request) {
   const paid = event.kind === 'paid';
   if (!expected || !same(event.terms, expected) || (paid && !validPayment(event, checkout, expected))) {
     return fail('payment_mismatch', 422);
+  }
+  if (event.kind === 'refunded') {
+    // The provider reports refunds gross of tax. Revoke just that payment's
+    // period once its entire original charge has been returned.
+    if (!id(event.refundId) || !id(event.chargeId) || event.currency !== 'USD' || event.settled !== true ||
+        !Number.isSafeInteger(event.refundedCents) || !Number.isSafeInteger(event.originalCents) ||
+        event.refundedCents < 1 || event.refundedCents > event.originalCents) return fail('refund_mismatch',422);
+    const saved=await ctx.db.prepare(`INSERT INTO subscription_refunds
+      (scope,refund_id,event_id,subscription_id,checkout_id,charge_id,refunded_cents,original_cents,occurred_ms)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM subscription_events
+        WHERE scope=? AND checkout_id=? AND subscription_id=? AND charge_id=? AND kind='paid' AND amount_cents<=?)
+      AND NOT EXISTS (SELECT 1 FROM subscription_refunds WHERE scope=? AND charge_id=? AND original_cents<>?)
+      AND COALESCE((SELECT SUM(refunded_cents) FROM subscription_refunds WHERE scope=? AND charge_id=?),0)<=?
+      ON CONFLICT DO NOTHING`).bind(ctx.key,event.refundId,event.eventId,event.subscriptionId,event.checkoutId,
+        event.chargeId,event.refundedCents,event.originalCents,event.occurredAtMs,
+        ctx.key,event.checkoutId,event.subscriptionId,event.chargeId,event.originalCents,
+        ctx.key,event.chargeId,event.originalCents,ctx.key,event.chargeId,event.originalCents-event.refundedCents).run();
+    if (saved.meta?.changes===1) return reply({received:true});
+    const duplicate=await ctx.db.prepare(`SELECT 1 AS present FROM subscription_refunds WHERE
+      scope=? AND refund_id=? AND subscription_id=? AND checkout_id=? AND charge_id=? AND refunded_cents=? AND original_cents=?`)
+      .bind(ctx.key,event.refundId,event.subscriptionId,event.checkoutId,event.chargeId,event.refundedCents,event.originalCents).first();
+    return duplicate?reply({received:true,duplicate:true}):fail('refund_unmatched',409);
   }
   const charge = paid ? event.chargeId : null;
   // All conflict checks and the durable receipt are a single SQLite write.

@@ -24,6 +24,10 @@ function database(t) {
   sqlite.exec(readFileSync(new URL('../migrations/0001_inbox.sql', import.meta.url), 'utf8'));
   sqlite.exec(migration);
   sqlite.exec(migration);
+  for (const path of ['0004_subscription_refunds.sql']) {
+    const next=readFileSync(new URL('../migrations/'+path,import.meta.url),'utf8');
+    sqlite.exec(next);sqlite.exec(next);
+  }
   const DB = { prepare(sql) {
     const statement = sqlite.prepare(sql);
     return { bind(...values) { return {
@@ -296,3 +300,27 @@ for (const [plan, amount, uses, slots] of [['solo-yearly', 5000, 40, 20], ['pro-
     assert.equal((await f.access()).plan, 'free');
   });
 }
+
+test('signed partial refunds are idempotent and a full refund revokes the matching period only',async t=>{
+  const f=fixture(t);
+  await f.buy();
+  const refund=f.event({kind:'refunded',eventId:'refund-1',refundId:'r1',revision:2,refundedCents:100,originalCents:300});
+  assert.equal((await f.notify(refund)).status,409);
+  assert.equal((await f.notify(f.event())).status,200);
+  assert.equal((await f.notify(refund,true)).status,401);
+  assert.equal((await f.notify({...refund,chargeId:'other'})).status,409);
+  assert.equal((await f.notify(refund)).status,200);
+  assert.equal((await (await f.notify(refund)).json()).duplicate,true);
+  assert.equal((await f.access()).plan,'solo');
+  const rest={...refund,eventId:'refund-2',refundId:'r2',refundedCents:200};
+  assert.equal((await f.notify({...rest,refundedCents:201})).status,409);
+  assert.equal((await f.notify(rest)).status,200);
+  assert.equal((await f.access()).plan,'free');
+  await f.notify(f.event());
+  assert.equal((await f.access()).plan,'free');
+  f.clock.now=feb;
+  const renewed=f.event({eventId:'renew',chargeId:'charge-2',revision:3,cycle:1,
+    occurredAtMs:feb,startMs:feb,endMs:mar,amountCents:500});
+  assert.equal((await f.notify(renewed)).status,200);
+  assert.equal((await f.access()).plan,'solo');
+});
