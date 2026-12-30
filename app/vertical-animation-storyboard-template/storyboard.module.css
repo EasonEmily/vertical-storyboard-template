@@ -1,0 +1,312 @@
+.page {
+  background: #f6faf8;
+  color: #102f2b;
+}
+
+.hero {
+  row-gap: var(--space-2xs);
+  padding-block-end: var(--ss-group);
+}
+
+.hero :global(.ss-hero-head) h1 {
+  margin-block-end: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-s);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.example {
+  padding-block-start: var(--space-s);
+}
+
+.board,
+.board * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-s-m);
+  width: 100%;
+  background: #ccece2;
+  border: 1px solid #a6d6c7;
+  border-radius: 16px;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  color: #092f2b;
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.25rem 0.75rem;
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  min-height: 12rem;
+  max-height: 22rem;
+  background: #fff;
+  border: 1.5px solid #466b61;
+  border-radius: 8px;
+  cursor: text;
+}
+
+.frameTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-bottom: 1px solid #d8e8e2;
+  padding: 0.65rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.frameTitle::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  transform: rotate(45deg);
+  background: #00715e;
+}
+
+.board textarea,
+.board input,
+.board select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  background: #fff;
+  color: #092f2b;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  padding: 0.5rem;
+  margin: 0;
+  border: 1.5px solid #466b61;
+  border-radius: 6px;
+}
+
+.board textarea {
+  flex: 1 1 auto;
+  min-height: 6rem;
+  padding: 0.65rem;
+  border: 0;
+  resize: none;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 5rem;
+}
+
+.board textarea::placeholder {
+  color: #526e65;
+  opacity: 1;
+}
+
+.sheet:focus-within,
+.board input:focus-visible,
+.board select:focus-visible,
+.download:focus-visible,
+.page main a:focus-visible {
+  outline: 3px solid #a01840;
+  outline-offset: 3px;
+}
+
+.sheet textarea:focus {
+  outline: none;
+}
+
+.pause,
+.paper {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.pause {
+  flex-wrap: wrap;
+}
+
+.pause input {
+  flex: 1 1 5.5rem;
+  width: 5.5rem;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pause input:invalid {
+  border-color: #a01840;
+}
+
+.track {
+  height: 5px;
+  background: #a1d0c1;
+  border-radius: 3px;
+  margin-top: auto;
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  background: #006452;
+  border-radius: inherit;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.total {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.total strong {
+  font-size: 1.15em;
+}
+
+.paper select {
+  width: auto;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.download {
+  appearance: none;
+  background: #005548;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.3;
+  min-height: 48px;
+  padding: 0.75rem 1.2rem;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.download:hover:not(:disabled) {
+  background: #003930;
+}
+
+.download:active:not(:disabled) {
+  background: #002d26;
+}
+
+.download:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.status,
+.error {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.status:empty {
+  display: none;
+}
+
+.error {
+  color: #8e1630;
+}
+
+.example .board {
+  background: #e5f3ed;
+}
+
+.example .sheet {
+  aspect-ratio: auto;
+  max-height: none;
+  flex: 1;
+}
+
+.sketch {
+  display: block;
+  align-self: center;
+  flex: none;
+  width: auto;
+  height: 8rem;
+  margin-top: 0.65rem;
+}
+
+.example textarea {
+  min-height: 8.5rem;
+  field-sizing: content;
+}
+
+@media (max-width: 64rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 36rem) {
+  .hero {
+    padding-block-start: var(--space-xs);
+  }
+
+  .hero :global(.ss-hero-head) h1 {
+    font-size: clamp(1.65rem, 6.8vw, 2rem);
+    line-height: 1.12;
+  }
+
+  .hint {
+    margin-bottom: var(--space-xs);
+    line-height: 1.35;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 0.625rem;
+  }
+
+  .controls {
+    gap: 0.75rem;
+  }
+
+  .download {
+    width: 100%;
+  }
+}
+
+@media (max-width: 23rem) {
+  .board {
+    padding: 0.625rem;
+  }
+
+  .frameTitle,
+  .board textarea {
+    padding: 0.5rem;
+  }
+
+  .frameTitle {
+    font-size: 0.9rem;
+  }
+
+  .pause input {
+    flex-basis: 100%;
+  }
+}
