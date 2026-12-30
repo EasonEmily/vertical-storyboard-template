@@ -24,6 +24,12 @@ function setup(t,plan='solo-monthly',checkoutUrl='https://checkout.waffo.ai/stor
    acceptanceReleased:true,webhookUrl:origin+'/api/pay/webhook'};
  const terms=eligible=>({...quoteSubscription(plan,eligible),intervalCount:1,quantity:1,trialDays:0,autoRenew:true});
  const product={published:true,storeId:binding.storeId,productId:'PROD_test',couponId:'CPN_once',intro:terms(true),standard:terms(false)};
+ if(plan.endsWith('-yearly')){
+   product.listAmountCents=plan==='solo-yearly'?5000:9000;
+   product.couponId='CPN_'+plan;
+   product.coupon={id:product.couponId,environment:'production',storeId:binding.storeId,
+     productIds:[product.productId],active:true,duration:'forever',percentOff:20};
+ }
  const trust={binding,async readProductionEvidence(scope){return {...scope,...binding,...policy,checkedAtMs:time.now,catalog:{[plan]:product}}},
   async readCustomer(owner){return {...owner,eligibleNewCustomer:policy.eligible!==false,canSubscribe:true}}};
  const calls=[];
@@ -66,10 +72,11 @@ for(const plan of ['solo-monthly','solo-yearly','pro-monthly','pro-yearly'])test
  await f.login();
  const response=await f.req('checkout?plan='+plan);
  assert.equal(response.status,303);
- assert.equal(f.calls[0].couponId,plan==='solo-monthly'?'CPN_once':undefined);
+ const coupon=plan.endsWith('-yearly')?'CPN_'+plan:plan==='solo-monthly'?'CPN_once':undefined;
+ assert.equal(f.calls[0].couponId,coupon);
  assert.equal(f.calls[0].withTrial,false);
- assert.equal(Object.hasOwn(f.calls[0],'allowPromotionCodes'),plan!=='solo-monthly');
- assert.equal(f.calls[0].allowPromotionCodes,plan==='solo-monthly'?undefined:false);
+ assert.equal(Object.hasOwn(f.calls[0],'allowPromotionCodes'),!coupon);
+ assert.equal(f.calls[0].allowPromotionCodes,coupon?undefined:false);
  assert.equal((await f.req('checkout?plan='+plan)).status,503);
  assert.equal(f.calls.length,1);
  const charge=f.event();
@@ -148,3 +155,30 @@ test('a returning Solo customer receives standard pricing without an intro coupo
  assert.equal(Object.hasOwn(f.calls[0],'couponId'),false);
  assert.equal(f.calls[0].allowPromotionCodes,false);
 });
+
+for(const [plan,discounted,full] of [['solo-yearly',40,50],['pro-yearly',72,90]]){
+ test(plan+' requires a live 20% coupon for that product on every renewal',async t=>{
+   const f=setup(t,plan);await f.login();f.policy.eligible=false;
+   const offer=f.product.coupon;
+   for(const wrong of [{active:false},{duration:'once'},{environment:'test'},{id:'CPN_unrelated'},
+     {productIds:[]},{productIds:['PROD_other']},{percentOff:10},{storeId:'STO_other'}]){
+     f.product.coupon={...offer,...wrong};
+     assert.equal((await f.req('checkout?plan='+plan)).status,503);
+   }
+   assert.equal(f.calls.length,0);
+   f.product.coupon=offer;
+   assert.equal((await f.req('checkout?plan='+plan)).status,303);
+   assert.equal(f.calls[0].couponId,offer.id);
+   const first=f.event();
+   assert.equal(first.data.chargedAmount,(discounted+0.5).toFixed(2));
+   assert.equal((await f.send(first)).status,200);
+   assert.equal((await f.access()).paidUntilMs,Date.UTC(2029,0,31,12));
+   f.time.now=Date.UTC(2029,0,31,12);
+   const next=f.event();next.eventId='next-year';
+   Object.assign(next.data,{periodNumber:2,paymentId:'renewal',chargedAmount:(full+0.5).toFixed(2)});
+   assert.equal((await f.send(next)).status,422);
+   next.data.chargedAmount=(discounted+0.5).toFixed(2);
+   assert.equal((await f.send(next)).status,200);
+   assert.equal((await f.access()).paidUntilMs,Date.UTC(2030,0,31,12));
+ });
+}

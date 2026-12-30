@@ -1,7 +1,7 @@
 import {authenticatedCheckoutOrigin,checkoutOrigin as origin,portalOrigin as portal} from './waffo-checkout.mjs';
 import {readVisitor} from './visitor-auth.mjs';
 import {productionCheckoutOrigin} from '../lib/checkout-readiness.mjs';
-import {quoteSubscription} from '../lib/subscription-plans.mjs';
+import {quoteSubscription,getSubscriptionPlan} from '../lib/subscription-plans.mjs';
 
 const project='prj_d4b03752-417';
 const decoder=new TextDecoder('utf-8',{fatal:true});
@@ -21,6 +21,21 @@ function schedule(id,intro){
   return q&&{...q,intervalCount:1,quantity:1,trialDays:0,autoRenew:true};
 }
 const matches=(terms,actual)=>terms&&actual&&Object.entries(terms).every(([k,v])=>actual[k]===v);
+
+// Verified provider catalog facts, never taken from checkout query parameters.
+// Require a dedicated recurring coupon scoped to the specific annual product.
+// Missing proof must not silently fall back to the undiscounted purchase.
+function yearlyCoupon(plan, product) {
+  const coupon=product?.coupon;
+  if(!plan || plan.interval!=='year' || !coupon || !/^CPN_[a-zA-Z0-9_-]+$/.test(coupon.id) ||
+     coupon.id!==product.couponId || coupon.storeId!==product.storeId ||
+     coupon.environment!=='production' || coupon.active!==true ||
+     coupon.duration!=='forever' || coupon.percentOff!==plan.discountPercent ||
+     !Array.isArray(coupon.productIds) || coupon.productIds.length!==1 ||
+     coupon.productIds[0]!==product.productId || product.listAmountCents!==plan.listAmountCents ||
+     product.listAmountCents*(100-coupon.percentOff)!==100*plan.renewalAmountCents)return null;
+  return coupon.id;
+}
 
 // Server-only. Read ownership, product terms, registered callback and acceptance
 // from the site's trusted verifier, independently of the browser and the SDK.
@@ -60,12 +75,15 @@ export function pancakeAdapter(env,client,trust){
     const proof=await evidence(scope,{signal:AbortSignal.timeout(2000)});
     const now=Date.now(),intro=terms.introductoryCycles===1;
     const product=proof?.catalog?.[terms.planId];
+    const plan=getSubscriptionPlan(terms.planId);
+    const annual=plan?.interval==='year';
+    const couponId=annual?yearlyCoupon(plan,product):intro?product?.couponId:null;
     if(!proof || proof.acceptanceReleased!==true || proof.providerWebhookRegistered!==true ||
        proof.productionCheckoutAvailable!==true || !Number.isSafeInteger(proof.checkedAtMs) ||
        now<proof.checkedAtMs||now-proof.checkedAtMs>300000||!product||product.published!==true ||
        product.storeId!==storeId||!/^PROD_[a-zA-Z0-9_-]+$/.test(product.productId)||
        !matches(schedule(terms.planId,intro),terms)||!matches(terms,intro?product.intro:product.standard)||
-       (intro&&!/^CPN_[a-zA-Z0-9_-]+$/.test(product.couponId))||customerId!==await buyerFor(userId))return null;
+       ((intro||annual)&&!/^CPN_[a-zA-Z0-9_-]+$/.test(couponId))||customerId!==await buyerFor(userId))return null;
     // Never store the hosted URL, which contains a short-lived buyer token.
     // Reserve a single active intent before calling the provider. Fail closed
     // after an ambiguous response instead of creating another payable link.
@@ -76,7 +94,7 @@ export function pancakeAdapter(env,client,trust){
     const response=await client.checkout.authenticated.create({
       buyerIdentity:customerId,productId:product.productId,currency:'USD',withTrial:false,
       // Waffo rejects couponId alongside allowPromotionCodes, even when false.
-      ...(intro?{couponId:product.couponId}:{allowPromotionCodes:false}),orderMerchantExternalId:id,expiresInSeconds:600,
+      ...(couponId?{couponId}:{allowPromotionCodes:false}),orderMerchantExternalId:id,expiresInSeconds:600,
       metadata:{project,ref:id,plan:terms.planId},successUrl:scope.origin+'/pricing/?checkout=success'
     });
     const until=Date.parse(response.expiresAt);

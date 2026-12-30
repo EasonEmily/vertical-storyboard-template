@@ -39,6 +39,9 @@ function PriceTerms({ planId, quote }: { planId: string; quote?: CheckoutQuote }
   const first = quote?.initialAmountCents ?? (introductory?.amountCents ?? standard.initialAmountCents);
   return <div className="subscription-terms">
     <p><strong>{money(first)}</strong> {monthly ? t.firstMonth : t.firstYear}</p>
+    {!monthly && plan.discountPercent && plan.listAmountCents && <p>{formatMessage(t.annualDiscount, {
+      percent: String(plan.discountPercent), list: money(plan.listAmountCents)
+    })}</p>}
     {showOffer && <p>{formatMessage(quote ? t.eligible : t.newCustomer, { regular: money(standard.renewalAmountCents) })}</p>}
     <p>{formatMessage(monthly ? t.renewMonthly : t.renewYearly, { amount: money(standard.renewalAmountCents) })}</p>
   </div>;
