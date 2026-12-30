@@ -84,6 +84,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const verticalAnimationUrl = absoluteSiteUrl("/vertical-animation-storyboard-template/");
+  if (!primary.some((item) => item.url === verticalAnimationUrl)) {
+    primary.push({
+      url: verticalAnimationUrl,
+      lastModified: "2026-12-30",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>
