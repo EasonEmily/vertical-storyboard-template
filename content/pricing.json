@@ -2,7 +2,7 @@
   "title": "Vertical Storyboard Template Pricing",
   "description": "Compare Free, Solo and Pro for printable storyboards and repeat projects. See monthly and yearly billing before you choose.",
   "h1": "Pricing",
-  "heroText": "Make a storyboard for free today. No account or payment is required for PDF downloads.",
+  "heroText": "Make a storyboard for free. Download blank and filled draft PDFs without an account or payment. These downloads never use a saved-project export.",
   "ctas": [
     {
       "label": "Make a free storyboard",
@@ -14,7 +14,7 @@
     {
       "id": "plans",
       "title": "Storyboard plans",
-      "body": "Compare monthly and yearly plans. All prices are in US dollars. Subscriptions renew automatically unless canceled.",
+      "body": "All prices are in US dollars. Solo is $5/month or $50/year. Eligible new customers pay $3 for the first month of Solo monthly, then $5/month. Eligibility is checked against your account and payment history. Pro is $9/month or $90/year. Subscriptions renew automatically unless canceled.",
       "items": [
         {
           "title": "Free",
@@ -22,18 +22,18 @@
         },
         {
           "title": "Solo",
-          "body": "For independent creators who reuse boards."
+          "body": "Save up to 20 projects, make 20 copies and export 40 saved-project PDFs per month."
         },
         {
           "title": "Pro",
-          "body": "For producers keeping multiple shoots in rotation."
+          "body": "Save up to 80 projects, make 80 copies and export 120 saved-project PDFs per month. Organize work in 20 folders with 12 layout presets."
         }
       ]
     },
     {
       "id": "comparison",
       "title": "Compare plan limits",
-      "body": "The limits for each paid plan are the same with monthly or yearly billing.",
+      "body": "Monthly allowances reset on your subscription schedule, including on yearly plans. Saved projects, folders and presets are storage limits, not monthly allowances. Notes and images stay in the browser where you save them. Reopen with the same account on that device.",
       "table": {
         "columns": [
           "Allowance",
@@ -52,7 +52,7 @@
           },
           {
             "cells": [
-              "Uses per month",
+              "Saved-project PDF exports per month",
               "\u2014",
               "40",
               "120"
@@ -73,7 +73,9 @@
               "20",
               "80"
             ]
-          }
+          },
+          { "cells": ["Folders", "\u2014", "0", "20"] },
+          { "cells": ["Layout presets", "\u2014", "0", "12"] }
         ]
       }
     },

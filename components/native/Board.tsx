@@ -1,17 +1,34 @@
 'use client';
 import {useState,useRef,useEffect} from 'react';
 import {ToolFrame,PrimaryAction} from '@/components/Layout';
-import type {UiStrings} from '@/lib/ui-strings';
+import {billingWords,libraryWords,type UiStrings} from '@/lib/ui-strings';
+import {useAccount,type Account} from '@/components/AccountArea';
+import {ProjectLibrary} from '@/components/SubscriptionProvider';
+import type {OpenBoard} from '@/lib/subscription-client';
 import {flushSync} from 'react-dom';
 import {compose,readPhoto} from './paper';
 import {ReviewFields,ReviewPrintSheet,reviewExample,reviewForPrint,type ReviewShot} from './TikTokReview';
 import styles from './tiktok-review.module.css';
 
-type Sheet={frames:number;paper:string;shots:ReviewShot[]};
+export type Sheet={frames:number;paper:string;shots:ReviewShot[]};
 const fresh=(notes:readonly string[]=[],frames=3):Sheet=>({frames,paper:'A4',shots:Array.from({length:6},(_,id)=>({id,note:notes[id]??''}))});
-export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok';notesFirst?:boolean;musicExample?:readonly string[]}){
+type BoardProps={ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok';notesFirst?:boolean;musicExample?:readonly string[]};
+export function Board(props:BoardProps){
+ const account=useAccount();
+ const [opened,select]=useState<OpenBoard>();
+ const owner=account.status==='signed-in'&&account.billing?.period?account:undefined;
+ // Drop the entire private editor (including undo history, photo state and
+ // object URLs) on logout, expiry, refund or an account/plan transition.
+ const active=opened&&owner?.epoch===opened.epoch?opened:undefined;
+ useEffect(()=>{if(opened&&!active)select(undefined)},[opened,active]);
+ return <BoardEditor key={active?`${active.epoch}:${active.resource.id}:${active.local.revision}`:'free-draft'} {...props} account={account} opened={active} onOpen={select}/>;
+}
+function BoardEditor({ui,initialNotes,mode,notesFirst=false,musicExample,account,opened,onOpen}:BoardProps & {account:Account;opened?:OpenBoard;onOpen:(value?:OpenBoard)=>void}){
  const tiktok=mode==='tiktok';
- const [board,set]=useState(()=>fresh(initialNotes,tiktok?2:3)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
+ const owner=account.status==='signed-in'&&account.billing?.period?account:undefined;
+ const [libraryBusy,setLibraryBusy]=useState(false);
+ useEffect(()=>{setLibraryBusy(false)},[owner?.epoch]);
+ const [board,set]=useState(()=>opened?.local.sheet??fresh(initialNotes,tiktok?2:3)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
  const [moving,move]=useState<number>(), [badPhoto,bad]=useState<number>(),[loading,load]=useState<number>();
  const [state,status]=useState<'idle'|'working'|'success'|'error'>('idle');
  const [progress,report]=useState(0), [open,show]=useState(false);
@@ -20,7 +37,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:U
  const inputs=useRef<HTMLFieldSetElement>(null);
  const {shots,frames,paper}=board, visible=shots.slice(0,frames);
  const filled=visible.some(s=>s.image||s.note.trim()||(tiktok&&(s.moveTo?.trim()||s.recheck?.trim())));
- const busy=state==='working'||loading!==undefined;
+ const busy=state==='working'||loading!==undefined||libraryBusy;
  const ready=result&&result.sheet===board&&result.tiktok===tiktok&&(!tiktok||loading===undefined)?result:undefined;
  useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result]);
  function change(next:Sheet,history=[...past.slice(-79),board],undo:Sheet[]=[]){
@@ -62,8 +79,10 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:U
   load(i);bad(undefined);
   try{patch(i,{image:await readPhoto(file),filename:file.name})}catch{bad(i)}finally{load(undefined)}
  }
+ // Free drafts use the original, entirely local PDF path. Saved-project
+ // exports are a separate operation in ProjectLibrary, never a flag here.
  async function output(download:boolean){
-   if(busy)return;
+   if(busy||opened)return;
    status('working');report(0);
    try{
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
@@ -78,7 +97,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:U
     else{show(true);requestAnimationFrame(()=>preview.current?.scrollIntoView({block:'start'}))}
    }catch{status('error')}
  }
- return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok?'true':undefined}>
+ return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok||opened?'true':undefined}>
   <ToolFrame id="board" label={ui.board} className="editor" state={state} error="pdf_failed">
    <fieldset ref={inputs} disabled={busy}>
    <div className="tools">
@@ -104,8 +123,13 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:U
    </div>
    </fieldset>
    <div className="finish">
-    <PrimaryAction data-tool-run="board" aria-disabled={busy} onClick={()=>output(true)}>{state==='working'?ui.generating:loading!==undefined?ui.reading:filled?ui.filled:ui.blank}</PrimaryAction>
-    <button disabled={busy} onClick={()=>open?show(false):output(false)}>{open?ui.close:ui.preview}</button>
+    {opened?<>
+     <strong>{libraryWords.editing} {opened.local.name}</strong>
+     <button type="button" disabled={busy} onClick={()=>{if(window.confirm(libraryWords.closeConfirm))onOpen()}}>{libraryWords.close}</button>
+    </>:<>
+     <PrimaryAction data-tool-run="board" aria-disabled={busy} onClick={()=>output(true)}>{state==='working'?ui.generating:loading!==undefined?ui.reading:filled?ui.filled:ui.blank}</PrimaryAction>
+     <button disabled={busy} onClick={()=>open?show(false):output(false)}>{open?ui.close:ui.preview}</button>
+    </>}
     {filled&&<button disabled={busy} onClick={()=>change(fresh([],tiktok?2:3))}>{ui.reset}</button>}
    </div>
    {state==='working'&&<progress value={progress} max={frames} aria-label={ui.generating}/>}
@@ -119,10 +143,16 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample}:{ui:U
     <button type="button" disabled={busy} onClick={loadExample}>Load 2-shot example</button>
    </div>}
   </ToolFrame>
+  {owner ? <ProjectLibrary key={owner.epoch} owner={owner} ui={ui} sheet={board} review={tiktok} busy={busy} opened={opened}
+    onOpen={onOpen} onWorking={setLibraryBusy} onPreset={(frames,paper)=>change({...board,frames,paper})}/>
+   : <div className="project-intro print:hidden">
+      <p>{libraryWords.freeNotice} <a href="/pricing/#comparison">{libraryWords.compare}</a></p>
+      {account.status==='signed-in'&&<p role="status">{!account.billing?billingWords.unavailable:account.billing.refunded?billingWords.refunded:account.waiting?billingWords.processing:account.billing.state==='expired'?billingWords.expired:account.billing.state==='failed'?billingWords.failed:account.billing.state==='canceled'?billingWords.canceled:libraryWords.paidOnly}</p>}
+    </div>}
   {musicExample&&<div className="mt-s text-center print:hidden">
    <p>Try a verse-to-chorus cut at 120 BPM on an empty board.</p>
    <button type="button" className="ss-secondary mt-2" disabled={!canLoadMusic} onClick={loadMusicExample}>Load 3-shot music example</button>
   </div>}
-  {tiktok&&!(open&&ready)&&<ReviewPrintSheet shots={visible} paper={paper}/>}
+  {tiktok&&!opened&&!(open&&ready)&&<ReviewPrintSheet shots={visible} paper={paper}/>}
  </div>
 }
