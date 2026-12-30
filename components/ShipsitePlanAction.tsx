@@ -3,7 +3,7 @@
 import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getSubscriptionPlan, quoteSubscription } from '@/lib/subscription-plans.mjs';
 import { billingWords as t, formatMessage } from '@/lib/ui-strings';
-import { accountNow, closeSales, refreshAccount, sameQuote, useAccount, type CheckoutQuote } from './AccountArea';
+import { accountNow, closeSales, refreshAccount, sameQuote, useAccount, verifyVisitor, type CheckoutQuote } from './AccountArea';
 
 const money = (cents: number) => `$${cents / 100}`;
 const tag = /^[a-z0-9][a-z0-9_.-]{0,39}$/i;
@@ -83,27 +83,28 @@ export function PlanChoice({ planId, introOnly = false, moment = 'page', variant
     try {
       // The status endpoint returns the server's account-specific terms. Its
       // guarded inline checkout validates the hosted session against them.
-      await refreshAccount();
+      await refreshAccount(true);
       const latest = accountNow();
       const actual = latest.quotes?.find(item => item.planId === shown.planId);
-      if (latest.status !== 'signed-in' || latest.user.email !== account.user.email ||
-          !actual || !sameQuote(actual, shown) || !mounted.current) throw new Error('quote_changed');
+      if (latest === account || latest.status !== 'signed-in' || latest.user.email !== account.user.email || latest.epoch !== account.epoch ||
+          !latest.workerVersion || latest.workerVersion !== account.workerVersion || !actual || !sameQuote(actual, shown) || !mounted.current) throw new Error('quote_changed');
       checked = latest;
       const query = new URLSearchParams({ plan: actual.planId });
       if (actual.introductoryCycles === 1) query.set('offer', `${actual.planId}-intro`);
       const response = await fetch(`/api/pay/checkout?${query}`, {
-        credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
         headers: { accept: 'application/json', 'X-Shipsite-Checkout': 'inline-v1' },
         signal: AbortSignal.timeout(15000),
       });
-      if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('application/json')) throw new Error('checkout_unavailable');
+      if (!response.ok || response.redirected || response.headers.get('X-Shipsite-Worker-Version') !== checked.workerVersion ||
+          !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) throw new Error('checkout_unavailable');
       const result = await response.json();
       // inline-v1 exposes only the server-validated destination. An unexpected
       // payload (including conflicting terms) is not a valid handoff.
       if (!result || typeof result.redirect !== 'string' || Object.keys(result).length !== 1) throw new Error('invalid_handoff');
       const destination = new URL(result.redirect);
       if (destination.protocol !== 'https:' || destination.username || destination.password ||
-          destination.origin === location.origin || accountNow() !== checked || !mounted.current) throw new Error('invalid_destination');
+          destination.origin === location.origin || !await verifyVisitor(checked) || accountNow() !== checked || !mounted.current) throw new Error('invalid_destination');
       window.location.assign(destination.href);
     } catch {
       const latest = accountNow();
@@ -119,7 +120,8 @@ export function PlanChoice({ planId, introOnly = false, moment = 'page', variant
     <span className="subscription-period">{period}</span>
     <PriceTerms planId={plan.id} quote={signedIn ? quote : undefined} />
     {!offered ? <p className="subscription-soon">{t.soon}</p> : account.status === 'signed-out' && account.signInReady ?
-      <a className="return subscription-button" data-shipsite-google-login="true" rel="nofollow"
+      <a className="return subscription-button" data-shipsite-google-login="true" rel="nofollow noopener"
+        onClick={event => { if (window.self !== window.top) event.currentTarget.target = '_blank'; }}
         href={`/api/auth/google/start?returnTo=${encodeURIComponent(`/pricing/#${plan.id}`)}`}>{formatMessage(t.signInChoose, { name, period })}</a> :
       signedIn && quote ? <button type="button" className="return subscription-button" disabled={busy}
         data-shipsite-cta="" data-shipsite-checkout="" data-product={plan.id} data-offer={offerId}

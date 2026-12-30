@@ -1,21 +1,19 @@
 import { Section, Plans, Faq } from '@/components/Layout';
 import { SiteHeader, SiteFooter } from '@/components/site/SiteChrome';
-import { AccountArea } from '@/components/AccountArea';
 import { PlanChoice } from '@/components/ShipsitePlanAction';
 import { subscriptionPlans } from '@/lib/subscription-plans.mjs';
 import type { NativeRouteProps } from './registry';
 import { uiStringsFor } from '@/lib/ui-strings';
 import { inline } from './Copy';
 
-const limitKeys = ['framesPerBoard', 'usesPerMonth', 'savedProjects', 'copiesPerMonth'] as const;
+const limitKeys = ['framesPerBoard', 'usesPerMonth', 'savedProjects', 'copiesPerMonth', 'folders', 'presets'] as const;
 
 export default function Pricing(props: NativeRouteProps) {
   const { content, config } = props, ui = uiStringsFor(config.language);
   const action = content.ctas?.[0];
   return <><SiteHeader {...props} /><main id="main" className="inner pricing">
-    <Section level={1} band title={content.h1}>
+    <Section id="account" level={1} band title={content.h1}>
       <p>{inline(content.heroText)}</p>
-      <div id="account" className="pricing-account"><AccountArea layout="list" /></div>
     </Section>
     {content.sections.map(s => <Section key={s.id} title={s.title} id={s.id}>
       <p>{inline(s.body)}</p>
@@ -26,7 +24,7 @@ export default function Pricing(props: NativeRouteProps) {
           <h3>{item.title}</h3>
           {tier === 'free' ? <>
             <p><strong>$0</strong></p><p>{inline(item.body)}</p>
-            {action && <a className="return" href={action.href}>{action.label}</a>}
+            {action && <a className="return" href="/#board">{action.label}</a>}
           </> : <>
             <p>{inline(item.body)}</p>
             {plans.map(plan => <PlanChoice key={plan.id} planId={plan.id} anchor />)}

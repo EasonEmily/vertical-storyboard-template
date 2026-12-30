@@ -80,11 +80,43 @@ form[data-shipsite-contact] button:disabled{background:#46685e;cursor:wait}
 .subscription-choice button:disabled{opacity:.65;cursor:wait}
 .subscription-soon{font-weight:700;color:#345e51}
 .subscription-choice [role=alert]{color:#8e1630}
-.pricing-account{max-width:40rem;margin-inline:auto;width:100%;scroll-margin-top:5rem}
-.pricing-account [data-shipsite-account='signed-out']{justify-items:start}
-.pricing-account [data-shipsite-account='signed-in']{background:#fff;border-radius:14px;padding:16px;overflow-wrap:anywhere}
-.pricing-account [data-shipsite-account='signed-in'] :is(a,button){text-decoration:underline;text-underline-offset:4px;min-height:40px}
-.pricing-account [data-shipsite-billing-portal]{font-weight:700!important}
+/* Header.actions remains reachable beside the narrow navigation drawer. */
+.ss-header-row .wordmark{min-inline-size:0}
+.ss-header-row .wordmark img{flex:none}
+.ss-header-actions .site-account{min-inline-size:0}
+.site-account > :is([data-shipsite-google-login],button[aria-expanded]){min-block-size:44px;min-inline-size:0}
+.site-account > a[data-shipsite-google-login]:hover{background:#003930!important}
+.ss-header-menu > summary{min-inline-size:44px;min-block-size:44px;justify-content:center}
+.ss-header-actions :is(a,button,summary):focus-visible{outline:3px solid #a01840;outline-offset:3px}
+.site-account > button[aria-expanded] + div{box-sizing:border-box;min-width:0!important;inline-size:min(20rem,calc(100cqi - 3.5rem));max-block-size:calc(100svh - 6rem);overflow-y:auto;white-space:normal;overflow-wrap:anywhere}
+.site-account > button[aria-expanded] + div :is(a,button){min-block-size:44px}
+.site-account > button[aria-expanded] + div :is(a,button):hover{background:#dff8ef!important}
+.site-account [data-shipsite-billing-portal]{font-weight:700!important}
+@container ss-nav (width < 26rem){
+ .ss-header-row .wordmark{gap:4px;font-size:.875rem}
+ .ss-header-row .wordmark img{width:28px;height:28px}
+ .ss-header-row .wordmark > span{white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+}
+.pricing #account{scroll-margin-block-start:5rem}
+.project-intro,.project-library{margin-block-start:var(--space-s);overflow-wrap:anywhere}
+.project-intro{text-align:center;font-size:var(--step--1)}
+.project-library{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:var(--space-xs-s) var(--space-s-m)}
+.project-library summary{min-block-size:44px;line-height:44px;cursor:pointer;font-weight:700;color:var(--accent)}
+.library-body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-s);padding-block:var(--space-xs)}
+.library-body p{margin:0;font-size:var(--step--1)}
+.library-body [role=alert]{color:#8e1630}
+.library-body [role=status]:empty{display:none}
+.library-usage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:8px;font-variant-numeric:tabular-nums}
+.library-usage span{background:var(--surface-alt);border-radius:8px;padding:8px 12px}
+.library-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;min-width:0}
+.library-controls label{display:grid;gap:5px;min-width:0;flex:1 1 15rem;font-size:var(--step--1)}
+.library-controls :is(input,select,button){min-width:0;max-width:100%;min-height:44px;padding:8px 12px;border-radius:8px;font:inherit}
+.library-controls :is(input,select){width:100%;background:white;font-size:1rem}
+.library-controls button{border:1px solid var(--accent);color:var(--accent);font-weight:600;cursor:pointer}
+.library-controls button:hover:not(:disabled){background:var(--surface-alt)}
+.library-controls button:disabled{cursor:not-allowed}
+@media(max-width:660px){.library-controls>*{flex:1 1 100%}.library-controls label{flex-basis:100%}.project-library{padding:10px 14px}}
+@media print{.project-library,.project-intro,.site-account{display:none!important}}
 .subscription-limits{display:grid;gap:4px;font-variant-numeric:tabular-nums}
 .pricing .tier{min-width:0}
 @media(max-width:660px){.pricing .ss-plans{grid-template-columns:minmax(0,1fr)}.subscription-choice .subscription-button{width:100%}}

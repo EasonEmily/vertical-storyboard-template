@@ -17,7 +17,11 @@
 
 /** Subscription copy is kept separate from the free editor's UI payload. */
 export const billingWords = {
-  free: 'Free', solo: 'Solo', pro: 'Pro', soon: 'Coming soon.',
+  free: 'Free', solo: 'Solo', pro: 'Pro', soon: 'Checkout is unavailable.',
+  retrySession: 'Retry account check',
+  refunded: 'Payment refunded. No current paid access is available.',
+  refundHistory: 'A refund is recorded. Your current allowance reflects verified paid time.',
+  allowanceSince: 'Monthly allowance since',
   firstMonth: 'USD for the first month', firstYear: 'USD for the first year',
   monthly: 'Monthly', yearly: 'Yearly',
   newCustomer: 'Eligible new customers only. Otherwise {regular} for the first month.',
@@ -35,7 +39,39 @@ export const billingWords = {
   noCurrentPeriod: 'There is no current paid period. Refresh to check your subscription.',
   retry: 'Checkout was not completed. Review the plan and price before trying again.',
   paidThrough: 'Paid through {date}', framesLimit: 'Frames per board: {count}',
-  usesPerMonth: 'Monthly uses', savedProjects: 'Saved projects', copiesPerMonth: 'Monthly copies',
+  usesPerMonth: 'Monthly saved-project exports', savedProjects: 'Saved projects', copiesPerMonth: 'Monthly copies',
+  folders: 'Folders', presets: 'Presets',
+} as const;
+
+export const libraryWords = {
+  library: 'My projects', name: 'Name for a project, folder or preset', project: 'Project', folder: 'Folder', preset: 'Layout preset',
+  localNotice: 'Notes, images and names stay in this browser. Only project IDs, layout counts, folders and usage are stored with your account. Reopen on this device with the same account. Clearing browser data removes local contents.',
+  allowance: 'Monthly allowance since', noFolder: 'No folder', choose: 'Choose…', save: 'Save as new project', update: 'Update open project',
+  open: 'Open', copy: 'Copy project', copySuffix: '(copy)', export: 'Export saved PDF', deleteProject: 'Delete project',
+  createFolder: 'Create folder', deleteFolder: 'Delete folder', createPreset: 'Save layout preset', deletePreset: 'Delete preset', apply: 'Apply layout',
+  editing: 'Editing saved project:', close: 'Close and start a free draft', closeConfirm: 'Close this project? Unsaved changes will be lost.',
+  freeNotice: 'Up to 6 frames per board. Blank and filled draft PDFs are free, without signing in.', compare: 'Compare saved-project plans',
+  paidOnly: 'Saving and reopening projects requires an active Solo or Pro plan.',
+  exportNotice: 'Export uses the selected saved version, not unsaved edits. Each saved PDF uses one monthly export. A copy uses one copy and one saved-project slot.',
+  slotsFull: 'All saved-project slots are in use. Delete a project to make room.', monthFull: 'A monthly allowance is exhausted. Refresh to check the next allowance.',
+  replace: 'Replace this editor and its undo history with the saved project? Save any changes first.',
+  confirmDelete: 'Delete this item from your account and this browser? This cannot be undone.',
+  saved: 'Saved.', copied: 'Project copied.', exported: 'Saved PDF prepared.', deleted: 'Deleted.',
+  errors: {
+    unavailable: 'Could not confirm this operation. Refresh before trying again; a request may already have been recorded.',
+    invalid_response: 'The service returned an unexpected answer. Refresh to check your projects.',
+    session_changed: 'Your account or access changed. Check your session before continuing.',
+    subscription_required: 'A current paid subscription is required.', upgrade_required: 'Folders and presets require Pro.',
+    missing_or_not_empty: 'This item is missing or the folder is not empty. Move its projects first.',
+    missing_replayed_or_limit: 'The item is missing, the operation was already recorded, or a limit was reached. Check the refreshed allowance.',
+    limit: 'This plan limit has been reached.', invalid_frames: 'A board can contain at most 6 frames.',
+    not_found: 'This project is no longer available to this account.', forbidden: 'Access was denied. Check your account.',
+    conflict: 'This project changed in another tab. Reopen the latest version or save your edits as a new project.',
+    storage: 'Browser storage is unavailable. Allow local storage before saving.',
+    storage_after_save: 'The server recorded the change but this browser could not store it. Check storage and refresh the library before retrying.',
+    local_missing: 'The contents are not in this browser. Reopen on the original device and browser profile.',
+    different_editor: 'Open this project in the editor where you saved it.',
+  },
 } as const;
 
 /** Every string the site's code uses, in the primary language. */
