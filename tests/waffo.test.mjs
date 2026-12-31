@@ -279,3 +279,29 @@ test('the portal must be the exact store page with a live token',async t=>{
  f.client.auth.createCustomerPortalLink=async args=>({...await correct(args),expiresAt:new Date(f.time.now-1).toISOString()});
  assert.equal((await f.req('portal')).status,503);
 });
+
+test('fixed USD 2 Solo offer charges 3 once and requires 5 on renewal',async t=>{
+ const f=setup(t);await f.login();
+ const coupon={...f.product.coupon,discountType:'fixed_amount',percentOff:null,amountOff:{USD:'2.00'}};
+ for(const bad of [{amountOff:{USD:'2.01'}},{amountOff:{USD:'2.00',EUR:'2.00'}},{amountOff:{EUR:'2.00'}},
+   {percentOff:40},{duration:'forever'},{promotionCode:'extra'},{productIds:['PROD_other']}]){
+   f.product.coupon={...coupon,...bad};
+   assert.equal((await f.req('checkout?plan=solo-monthly')).status,503);
+ }
+ assert.equal(f.calls.length,0);
+ f.product.coupon=coupon;
+ assert.equal((await f.req('checkout?plan=solo-monthly')).status,303);
+ assert.equal(f.calls[0].couponId,coupon.id);
+ assert.equal(Object.hasOwn(f.calls[0],'allowPromotionCodes'),false);
+ const first=f.event();
+ first.data.listPrice={total:'3.50',taxAmount:'0.50',listTotal:'5.50',discountAmount:'2.00'};
+ assert.equal((await f.send(first)).status,200);
+ assert.equal((await f.access()).plan,'solo');
+ f.time.now=Date.UTC(2028,1,29,12);
+ const next=f.event();next.eventId='renewal';
+ Object.assign(next.data,{periodNumber:2,paymentId:'second',listPrice:first.data.listPrice});
+ assert.equal((await f.send(next)).status,401);
+ Object.assign(next.data,{chargedAmount:'5.50',listPrice:{total:'5.50',taxAmount:'0.50',listTotal:'5.50',discountAmount:'0.00'}});
+ assert.equal((await f.send(next)).status,200);
+ assert.equal((await f.access()).paidUntilMs,Date.UTC(2028,2,31,12));
+});

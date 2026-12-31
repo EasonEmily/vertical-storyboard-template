@@ -37,8 +37,15 @@ function introductoryCoupon(plan, product) {
      plan.introductory.cycles!==1 || !matches(schedule(plan.id,false),product.standard))return null;
   const regular=plan.renewalAmountCents;
   const discount=regular-plan.introductory.amountCents;
-  const valid=coupon.amountOff==null && Number.isFinite(coupon.percentOff) && regular*coupon.percentOff===100*discount;
-  return valid?coupon.id:null;
+  if(plan.id!=='solo-monthly'||plan.currency!=='USD'||regular!==500||discount!==200||
+     product.promotionCode!=null||coupon.promotionCode!=null)return null;
+  const percentage=(coupon.discountType===undefined||coupon.discountType==='percentage')&&
+    coupon.amountOff==null&&coupon.percentOff===40;
+  const amount=coupon.amountOff;
+  const fixed=coupon.discountType==='fixed_amount'&&coupon.percentOff===null&&
+    amount&&typeof amount==='object'&&!Array.isArray(amount)&&Object.keys(amount).length===1&&
+    Object.hasOwn(amount,'USD')&&cents(amount.USD)===discount;
+  return percentage||fixed?coupon.id:null;
 }
 
 // Server-only. Read ownership, product terms, registered callback and acceptance

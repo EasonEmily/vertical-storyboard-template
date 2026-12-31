@@ -86,10 +86,20 @@ function liveCoupon(c,item,storeId,plan){
      (c.redeemBy!==null && !(plan.introductory && Date.parse(c.redeemBy)>Date.now()+660000))||
      !(c.maxRedemptions===null || (Number.isSafeInteger(c.maxRedemptions)&&Number.isSafeInteger(c.timesRedeemed)&&
        c.timesRedeemed>=0&&c.maxRedemptions>c.timesRedeemed)))return null;
-  if(c.discountType!=='percentage'||c.percentOff!==40||
-     !(c.amountOff===null||(Array.isArray(c.amountOff)&&!c.amountOff.length)))return null;
-  return {id:c.id,storeId,environment:'production',active:true,duration:c.duration,
-    productIds:c.productIds,redeemBy:c.redeemBy,percentOff:c.percentOff};
+  // Only Solo's first USD month may be discounted. GraphQL supplies a list of
+  // currency amounts. Normalize one explicit USD value, never infer a rate.
+  if(plan.id!=='solo-monthly'||plan.currency!=='USD'||plan.introductory?.cycles!==1)return null;
+  const common={id:c.id,storeId,environment:'production',active:true,duration:c.duration,
+    productIds:c.productIds,redeemBy:c.redeemBy,discountType:c.discountType};
+  if(c.discountType==='percentage'&&c.percentOff===40&&
+     (c.amountOff===null||(Array.isArray(c.amountOff)&&!c.amountOff.length)))
+    return {...common,percentOff:c.percentOff};
+  if(c.discountType!=='fixed_amount'||c.percentOff!==null||
+     !Array.isArray(c.amountOff)||c.amountOff.length!==1)return null;
+  const entry=c.amountOff[0];
+  if(entry?.currency!=='USD'||typeof entry.display!=='string'||!/^2(?:\.0{1,2})?$/.test(entry.display)||
+     plan.renewalAmountCents-plan.introductory.amountCents!==200)return null;
+  return {...common,percentOff:null,amountOff:{USD:entry.display}};
 }
 function liveCatalog(data,plans,storeId){
   const catalog={};

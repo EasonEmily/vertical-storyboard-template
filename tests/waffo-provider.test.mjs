@@ -101,7 +101,7 @@ test('every production version, billing period, price and promotion matches the 
    const previous=item[field];item[field]=wrong;
    assert.equal(await f.ready(),false,field);item[field]=previous;
  }
- Object.assign(c.c0,{discountType:'fixed_amount',amountOff:[{currency:'USD',display:'2.00'}],percentOff:null});
+ Object.assign(c.c0,{discountType:'fixed_amount',amountOff:[{currency:'USD',display:'2.01'}],percentOff:null});
  assert.equal(await f.ready(),false);
 });
 test('buyer history is scoped to the signed-in identity, including later pages and unresolved orders',async()=>{
@@ -131,5 +131,26 @@ test('legacy annual discounts invalidate the reviewed catalog before checkout',a
      assert.equal(await f.ready(),false);
      assert.ok(f.config.queries.every(q=>q.includes('StoreBinding')));
    }
+ }
+});
+
+test('a verified one-time USD 2 Solo reduction is normalized without accepting ambiguous prices',async()=>{
+ const f=fixture(),c=f.catalog.c0;
+ const usd={currency:'USD',display:'2.00'};
+ Object.assign(c,{discountType:'fixed_amount',amountOff:[usd],percentOff:null});
+ const proof=await f.proof();
+ assert.deepEqual(proof.catalog['solo-monthly'].coupon.amountOff,{USD:'2.00'});
+ assert.equal(proof.catalog['solo-monthly'].intro.initialAmountCents,300);
+ assert.equal(proof.catalog['solo-monthly'].intro.renewalAmountCents,500);
+ for(const amountOff of [[],null,[null],[usd,usd],[usd,{currency:'EUR',display:'2.00'}],
+    [{currency:'EUR',display:'2.00'}],...[2,'2e0','1.99','2.01','2.000','-2.00','2.00 ','$2.00'].map(display=>[{...usd,display}])]){
+   c.amountOff=amountOff;
+   assert.equal(await f.ready(),false);
+ }
+ c.amountOff=[usd];
+ for(const [field,value] of [['percentOff',40],['discountType','percentage'],['duration','forever'],
+    ['productIds',[f.catalog.p1.id]],['status','inactive'],['storeId','other']]){
+   const original=c[field];c[field]=value;
+   assert.equal(await f.ready(),false,field);c[field]=original;
  }
 });
