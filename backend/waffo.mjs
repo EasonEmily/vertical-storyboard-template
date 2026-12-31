@@ -23,16 +23,27 @@ function schedule(id,intro){
 const matches=(terms,actual)=>terms&&actual&&Object.entries(terms).every(([k,v])=>actual[k]===v);
 
 // Verified provider catalog facts, never taken from checkout query parameters.
-// Require a dedicated recurring coupon scoped to the specific annual product.
-// Missing proof must not silently fall back to the undiscounted purchase.
-function yearlyCoupon(plan, product) {
+// Both discounts require an active coupon scoped to exactly this product.
+// Never redirect a customer to an undiscounted fallback if evidence is missing.
+function verifiedCoupon(plan, product, intro) {
   const coupon=product?.coupon;
-  if(!plan || plan.interval!=='year' || !coupon || !/^CPN_[a-zA-Z0-9_-]+$/.test(coupon.id) ||
+  if(!plan || !coupon || !/^CPN_[a-zA-Z0-9_-]+$/.test(coupon.id) ||
      coupon.id!==product.couponId || coupon.storeId!==product.storeId ||
      coupon.environment!=='production' || coupon.active!==true ||
-     coupon.duration!=='forever' || coupon.percentOff!==plan.discountPercent ||
      !Array.isArray(coupon.productIds) || coupon.productIds.length!==1 ||
-     coupon.productIds[0]!==product.productId || product.listAmountCents!==plan.listAmountCents ||
+     coupon.productIds[0]!==product.productId)return null;
+  if(intro){
+    if(!plan.introductory || coupon.duration!=='once' || plan.introductory.cycles!==1 ||
+       !matches(schedule(plan.id,false),product.standard))return null;
+    const regular=plan.renewalAmountCents;
+    const discount=regular-plan.introductory.amountCents;
+    const valid=coupon.percentOff==null
+      ? cents(coupon.amountOff?.USD)===discount
+      : coupon.amountOff==null && Number.isFinite(coupon.percentOff) && regular*coupon.percentOff===100*discount;
+    return valid?coupon.id:null;
+  }
+  if(plan.interval!=='year' || coupon.duration!=='forever' || coupon.amountOff!=null ||
+     coupon.percentOff!==plan.discountPercent || product.listAmountCents!==plan.listAmountCents ||
      product.listAmountCents*(100-coupon.percentOff)!==100*plan.renewalAmountCents)return null;
   return coupon.id;
 }
@@ -77,7 +88,7 @@ export function pancakeAdapter(env,client,trust){
     const product=proof?.catalog?.[terms.planId];
     const plan=getSubscriptionPlan(terms.planId);
     const annual=plan?.interval==='year';
-    const couponId=annual?yearlyCoupon(plan,product):intro?product?.couponId:null;
+    const couponId=(annual||intro)?verifiedCoupon(plan,product,intro):null;
     if(!proof || proof.acceptanceReleased!==true || proof.providerWebhookRegistered!==true ||
        proof.productionCheckoutAvailable!==true || !Number.isSafeInteger(proof.checkedAtMs) ||
        now<proof.checkedAtMs||now-proof.checkedAtMs>300000||!product||product.published!==true ||
@@ -122,8 +133,9 @@ export function pancakeAdapter(env,client,trust){
     const d=event.data;
     const kind=({'subscription.payment_succeeded':'paid','subscription.past_due':'failed',
       'subscription.canceled':'expired','refund.succeeded':'refunded'})[event.eventType];
-    // Activation is not a charge. A pending cancellation can be withdrawn.
-    if(['subscription.activated','subscription.canceling','subscription.uncanceled','subscription.recovered','refund.failed'].includes(event.eventType))
+    // A lifecycle notice alone cannot prove receipt of funds.
+    // Only the matching, settled payment may grant the billed period.
+    if(['subscription.activated','subscription.renewed','subscription.canceling','subscription.uncanceled','subscription.recovered','refund.failed'].includes(event.eventType))
       return {...scope,verified:true,ignored:true};
     if(!kind||!d?.orderMerchantExternalId||!d.orderId||d.currency!=='USD')return null;
     const x=await db.prepare('SELECT * FROM waffo_checkout_intents WHERE id=? AND store_id=?')

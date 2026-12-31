@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {generateKeyPairSync,sign} from 'node:crypto';
+import {verifyWebhook} from '@waffo/pancake-ts';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
@@ -24,6 +26,10 @@ function setup(t,plan='solo-monthly',checkoutUrl='https://checkout.waffo.ai/stor
    acceptanceReleased:true,webhookUrl:origin+'/api/pay/webhook'};
  const terms=eligible=>({...quoteSubscription(plan,eligible),intervalCount:1,quantity:1,trialDays:0,autoRenew:true});
  const product={published:true,storeId:binding.storeId,productId:'PROD_test',couponId:'CPN_once',intro:terms(true),standard:terms(false)};
+ if(plan==='solo-monthly'){
+   product.coupon={id:product.couponId,environment:'production',storeId:binding.storeId,
+     productIds:[product.productId],active:true,duration:'once',percentOff:40};
+ }
  if(plan.endsWith('-yearly')){
    product.listAmountCents=plan==='solo-yearly'?5000:9000;
    product.couponId='CPN_'+plan;
@@ -63,7 +69,7 @@ function setup(t,plan='solo-monthly',checkoutUrl='https://checkout.waffo.ai/stor
  }
  const send=(e,sig='fixture-signature')=>req('webhook',{method:'POST',body:JSON.stringify(e),headers:{'X-Waffo-Signature':sig}});
  const access=async()=> (await req('entitlements')).json();
- return {calls,req,login,event,send,access,policy,product,time};
+ return {calls,req,login,event,send,access,policy,product,time,client};
 }
 
 for(const plan of ['solo-monthly','solo-yearly','pro-monthly','pro-yearly'])test('Pancake SDK boundary, identity, settled charge and refund: '+plan,async t=>{
@@ -182,3 +188,59 @@ for(const [plan,discounted,full] of [['solo-yearly',40,50],['pro-yearly',72,90]]
    assert.equal((await f.access()).paidUntilMs,Date.UTC(2030,0,31,12));
  });
 }
+
+
+test('Solo introductory discount must be scoped to one product and one billing period',async t=>{
+ const f=setup(t);await f.login();
+ const correct=f.product.coupon;
+ for(const bad of [null,{duration:'forever'},{percentOff:20},{environment:'test'},
+    {active:false},{id:'CPN_other'},{storeId:'STO_other'},{productIds:['PROD_other']},
+    {productIds:['PROD_test','PROD_other']},{percentOff:null,amountOff:{USD:'1.00'}}]){
+   f.product.coupon=bad?{...correct,...bad}:null;
+   assert.equal((await f.req('checkout?plan=solo-monthly')).status,503);
+ }
+ assert.equal(f.calls.length,0);
+ f.product.coupon={...correct,percentOff:null,amountOff:{USD:'2.00'}};
+ assert.equal((await f.req('checkout?plan=solo-monthly')).status,303);
+ assert.equal(f.calls[0].couponId,correct.id);
+});
+
+test('a renewal notice alone is acknowledged without activating a paid period',async t=>{
+ const f=setup(t);await f.login();await f.req('checkout?plan=solo-monthly');
+ const notice=f.event('subscription.renewed');
+ assert.equal((await f.send(notice,'invalid')).status,401);
+ assert.equal((await f.send(notice)).status,200);
+ assert.equal((await f.access()).plan,'free');
+});
+
+// Exercise the pinned SDK's verifier with a local key pair only.
+// This is an interoperability test, never evidence of live provider delivery.
+test('SDK signature, clock tolerance, webhook delivery, duplicate and refund',async t=>{
+ const f=setup(t,'pro-yearly');await f.login();
+ assert.equal((await f.req('checkout?plan=pro-yearly')).status,303);
+ const keys=generateKeyPairSync('rsa',{modulusLength:2048});
+ const publicKey=keys.publicKey.export({type:'spki',format:'pem'});
+ f.client.webhooks.verify=(raw,sig,options)=>{
+   assert.equal(options.environment,'prod');
+   return verifyWebhook(raw,sig,{...options,publicKeys:{prod:publicKey}});
+ };
+ function delivery(event,age=0,alter=false){
+   const timestamp=String(Date.now()-age),payload=JSON.stringify(event);
+   const value=sign('RSA-SHA256',Buffer.from(timestamp+'.'+payload),keys.privateKey).toString('base64');
+   return f.req('webhook',{method:'POST',body:alter?payload+' ':payload,
+     headers:{'X-Waffo-Signature':'t='+timestamp+',v1='+value}});
+ }
+ const charge=f.event();
+ assert.equal((await delivery(charge,0,true)).status,401);
+ assert.equal((await delivery(charge,3600000)).status,401);
+ assert.equal((await delivery({...charge,mode:'test'})).status,401);
+ assert.equal((await f.access()).plan,'free');
+ assert.equal((await delivery(charge)).status,200);
+ assert.equal((await (await delivery(charge)).json()).duplicate,true);
+ assert.equal((await f.access()).plan,'pro');
+ const refund=f.event('refund.succeeded');
+ refund.eventId='refund1';
+ Object.assign(refund.data,{originalChargedAmount:charge.data.chargedAmount,refundedAmount:charge.data.chargedAmount,refundStatus:'succeeded'});
+ assert.equal((await delivery(refund)).status,200);
+ assert.equal((await f.access()).plan,'free');
+});
