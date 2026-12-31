@@ -7,7 +7,15 @@ import {compose,readPhoto} from './paper';
 import {ReviewFields,ReviewPrintSheet,reviewExample,reviewForPrint,type ReviewShot} from './TikTokReview';
 import styles from './tiktok-review.module.css';
 
-type BoardShot=ReviewShot&{time?:string;caption?:string};
+type BoardShot=ReviewShot&{time?:string;caption?:string;position?:string;eyeline?:string};
+const dialogueFields=[
+ {key:'position',label:'Character position',hint:'Who is where in the frame?'},
+ {key:'eyeline',label:'Eyeline direction',hint:'Screen left or screen right?'},
+ {key:'note',label:'Dialogue cue',hint:'A line, pause or reaction'},
+] as const;
+function dialogueForPrint(shot:BoardShot){
+ return {...shot,note:dialogueFields.map(({key,label})=>`${label}: ${shot[key]??''}`).join('\n')};
+}
 type Sheet={frames:number;paper:string;shots:BoardShot[];shootingNotes?:string};
 type TutorialShot={time:string;action:string;caption:string};
 type ShortsExample=readonly [TutorialShot,TutorialShot,TutorialShot];
@@ -29,10 +37,12 @@ function shortsSheet(example:ShortsExample){
  sheet.shots.splice(0,3,...example.map(({time,action,caption},id)=>({id,time,note:action,caption})));
  return sheet;
 }
-export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shortsExample}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok';notesFirst?:boolean;musicExample?:readonly string[];shortsExample?:ShortsExample}){
+export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shortsExample}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok'|'dialogue';notesFirst?:boolean;musicExample?:readonly string[];shortsExample?:ShortsExample}){
  const shorts=!!shortsExample;
  const tiktok=mode==='tiktok'&&!shorts;
- const [board,set]=useState(()=>shortsExample?shortsSheet(shortsExample):fresh(initialNotes,tiktok?2:3)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
+ const dialogue=mode==='dialogue'&&!shorts;
+ const defaultFrames=tiktok||dialogue?2:3;
+ const [board,set]=useState(()=>shortsExample?shortsSheet(shortsExample):fresh(initialNotes,defaultFrames)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
  const [moving,move]=useState<number>(), [badPhoto,bad]=useState<number>(),[loading,load]=useState<number>();
  const [state,status]=useState<'idle'|'working'|'success'|'error'>('idle');
  const [progress,report]=useState(0), [open,show]=useState(false);
@@ -40,7 +50,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
  const preview=useRef<HTMLDivElement>(null);
  const inputs=useRef<HTMLFieldSetElement>(null);
  const {shots,frames,paper}=board, visible=shots.slice(0,frames);
- const filled=!!board.shootingNotes?.trim()||visible.some(s=>s.image||s.note.trim()||(shorts&&(s.time?.trim()||s.caption?.trim()))||(tiktok&&(s.moveTo?.trim()||s.recheck?.trim())));
+ const filled=!!board.shootingNotes?.trim()||visible.some(s=>s.image||s.note.trim()||(dialogue&&(s.position?.trim()||s.eyeline?.trim()))||(shorts&&(s.time?.trim()||s.caption?.trim()))||(tiktok&&(s.moveTo?.trim()||s.recheck?.trim())));
  const busy=state==='working'||loading!==undefined;
  const ready=result&&result.sheet===board&&result.tiktok===tiktok&&(!tiktok||loading===undefined)?result:undefined;
  useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result]);
@@ -50,6 +60,10 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
  function patch(i:number,values:Partial<BoardShot>){change({...board,shots:shots.map((s,j)=>j===i?{...s,...values}:s)})}
  function noteField(shot:BoardShot,i:number){
   if(tiktok)return <ReviewFields shot={shot} number={i+1} onChange={values=>patch(i,values)}/>;
+  if(dialogue)return <>{dialogueFields.map(({key,label,hint})=><label className="dialogue-field" key={key}>
+   {label}
+   <textarea rows={key==='note'?2:1} name={`${key==='note'?'dialogue':key}-${i+1}`} aria-label={`${label} — Shot ${i+1}`} data-tool-input={key==='position'&&i===0?'notes':undefined} placeholder={hint} value={shot[key]??''} onChange={e=>patch(i,{[key]:e.target.value})}/>
+  </label>)}</>;
   const action=<label className="note">{shorts?'On-screen action':ui.notes}<textarea aria-label={shorts?`${beats[i]} on-screen action`:`${ui.notes} ${i+1}`} rows={shorts?5:2} name={shorts?`action-${i+1}`:'notes'} data-tool-input={i===0?'notes':undefined} value={shot.note} onChange={e=>patch(i,{note:e.target.value})}/></label>;
   if(!shorts)return action;
   return <>
@@ -63,6 +77,22 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
   if(!shortsExample||busy)return;
   change(shortsSheet(shortsExample));
   requestAnimationFrame(()=>inputs.current?.querySelector('input')?.focus());
+ }
+ const canLoadDialogue=dialogue&&!busy&&shots.every(s=>!s.image&&!s.note&&!s.position&&!s.eyeline);
+ function focusReverseEyeline(){
+  requestAnimationFrame(()=>{
+   const field=inputs.current?.querySelector<HTMLTextAreaElement>('[name="eyeline-2"]');
+   field?.focus();field?.select();
+  });
+ }
+ function loadDialogueExample(){
+  if(!canLoadDialogue)return;
+  const next=fresh(['Mina: Is this seat taken?','Leo: I saved it for you.'],2);
+  next.paper=paper;
+  next.shots[0]={...next.shots[0],position:'Mina seated on the left at the café table',eyeline:'Screen right'};
+  next.shots[1]={...next.shots[1],position:'Leo seated on the right at the same table',eyeline:'Screen right'};
+  change(next);
+  focusReverseEyeline();
  }
  const canLoadMusic=!!musicExample&&!busy&&shots.every(s=>!s.image&&!s.note&&!s.moveTo&&!s.recheck);
  function loadMusicExample(){
@@ -103,7 +133,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
     let current=ready;
     if(!current){
-     const printShots=tiktok?visible.map(reviewForPrint):visible;
+     const printShots=tiktok?visible.map(reviewForPrint):dialogue?visible.map(dialogueForPrint):visible;
      const {pages,blob}=shorts?shootingScript(visible,board.shootingNotes):await compose(printShots,ui,report,paper);
      current={sheet:board,tiktok,pages,url:URL.createObjectURL(blob)};save(current);
     }
@@ -113,7 +143,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
    }catch{status('error')}
  }
  const historyControls=<div className="history"><button disabled={busy||!past.length} onClick={()=>change(past[past.length-1],past.slice(0,-1),[board,...future])}>{ui.undo}</button><button disabled={busy||!future.length} onClick={()=>change(future[0],[...past,board],future.slice(1))}>{ui.redo}</button></div>;
- return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok||shorts?'true':undefined}>
+ return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok||shorts||dialogue?'true':undefined}>
   <ToolFrame id="board" label={shorts?'YouTube Shorts shooting script':ui.board} className="editor" state={state} error={shorts?'script_failed':'pdf_failed'}>
    <fieldset ref={inputs} disabled={busy}>
    {!shorts&&<div className="tools">
@@ -144,7 +174,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
    <div className="finish">
     <PrimaryAction data-tool-run="board" aria-disabled={busy} onClick={()=>output(true)}>{shorts?(busy?'Preparing script…':'Download shooting script (TXT)'):state==='working'?ui.generating:loading!==undefined?ui.reading:filled?ui.filled:ui.blank}</PrimaryAction>
     {shorts?historyControls:<button disabled={busy} onClick={()=>open?show(false):output(false)}>{open?ui.close:ui.preview}</button>}
-    {filled&&<button disabled={busy} onClick={()=>change(fresh([],tiktok?2:3))}>{ui.reset}</button>}
+    {filled&&<button disabled={busy} onClick={()=>change(fresh([],defaultFrames))}>{ui.reset}</button>}
    </div>
    {!shorts&&state==='working'&&<progress value={progress} max={frames} aria-label={ui.generating}/>}
    {state==='error'&&<p role="alert">{shorts?'Could not prepare the shooting script. Please try again.':ui.exportError}</p>}
@@ -157,6 +187,14 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
     <button type="button" disabled={busy} onClick={loadExample}>Load 2-shot example</button>
    </div>}
   </ToolFrame>
+  {dialogue&&<div className="dialogue-example" data-shipsite-sample="">
+   <h2 className="text-heading">Try a mismatched reverse shot</h2>
+   <p>In this café scene, Mina and Leo both look screen right. Keep Mina looking screen right in Shot 1 and change Leo’s eyeline in Shot 2 to <strong>Screen left</strong> so they look at each other.</p>
+   {shots[0].eyeline==='Screen right'&&shots[1].eyeline==='Screen right'?
+    <button type="button" className="ss-secondary" disabled={busy} onClick={()=>{patch(1,{eyeline:'Screen left'});focusReverseEyeline()}}>Set Shot 2 to screen left</button>:
+    <><button type="button" className="ss-secondary" disabled={!canLoadDialogue} onClick={loadDialogueExample}>Load 2-shot example</button>
+    {!canLoadDialogue&&!busy&&<p className="ss-small">The example loads only on an empty board so it won’t replace your work.</p>}</>}
+  </div>}
   {shortsExample&&<div className="shorts-example" data-shipsite-sample="">
    <button type="button" className="ss-secondary" disabled={busy} onClick={loadShortsExample}>Load 15-second example</button>
    <p>Try the cable clip tutorial. Undo restores your previous draft.</p>
