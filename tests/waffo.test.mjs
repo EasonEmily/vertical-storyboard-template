@@ -34,7 +34,7 @@ function setup(t,plan='solo-monthly',checkoutUrl='https://checkout.waffo.ai/stor
    product.listAmountCents=plan==='solo-yearly'?5000:9000;
    product.couponId='CPN_'+plan;
    product.coupon={id:product.couponId,environment:'production',storeId:binding.storeId,
-     productIds:[product.productId],active:true,duration:'forever',percentOff:20};
+     productIds:[product.productId],active:true,duration:'forever',redeemBy:null,percentOff:20};
  }
  const trust={binding,async readProductionEvidence(scope){return {...scope,...binding,...policy,checkedAtMs:time.now,catalog:{[plan]:product}}},
   async readCustomer(owner){return {...owner,eligibleNewCustomer:policy.eligible!==false,canSubscribe:true}}};
@@ -44,9 +44,9 @@ function setup(t,plan='solo-monthly',checkoutUrl='https://checkout.waffo.ai/stor
    calls.push(opts);
    return {checkoutUrl,sessionId:'cs_example',
     expiresAt:new Date(t0+600000).toISOString()};
- }}},auth:{async issueSessionToken({buyerIdentity,storeId,purpose}){
-    assert.equal(buyerIdentity,calls[0].buyerIdentity);assert.equal(purpose,'portal');
-    return {portalUrl:'https://pancake.waffo.ai/consumer/portal/store/'+storeId,token:'fixture'};
+ }}},auth:{async createCustomerPortalLink({buyerIdentity,storeId}){
+    assert.equal(buyerIdentity,calls[0].buyerIdentity);
+    return {portalUrl:'https://pancake.waffo.ai/consumer/portal/store/'+storeId+'#token=fixture',expiresAt:new Date(time.now+60000).toISOString()};
  }},webhooks:{verify(raw,sig,options){
     // Only an SDK boundary double. The production SDK has to validate the signature.
     if(sig!=='fixture-signature'||options.environment!=='prod')throw Error();
@@ -166,7 +166,7 @@ for(const [plan,discounted,full] of [['solo-yearly',40,50],['pro-yearly',72,90]]
  test(plan+' requires a live 20% coupon for that product on every renewal',async t=>{
    const f=setup(t,plan);await f.login();f.policy.eligible=false;
    const offer=f.product.coupon;
-   for(const wrong of [{active:false},{duration:'once'},{environment:'test'},{id:'CPN_unrelated'},
+   for(const wrong of [{redeemBy:'2033-01-01T00:00:00Z'},{redeemBy:undefined},{active:false},{duration:'once'},{environment:'test'},{id:'CPN_unrelated'},
      {productIds:[]},{productIds:['PROD_other']},{percentOff:10},{storeId:'STO_other'}]){
      f.product.coupon={...offer,...wrong};
      assert.equal((await f.req('checkout?plan='+plan)).status,503);
@@ -201,6 +201,8 @@ test('Solo introductory discount must be scoped to one product and one billing p
  }
  assert.equal(f.calls.length,0);
  f.product.coupon={...correct,percentOff:null,amountOff:{USD:'2.00'}};
+ assert.equal((await f.req('checkout?plan=solo-monthly')).status,503);
+ f.product.coupon=correct;
  assert.equal((await f.req('checkout?plan=solo-monthly')).status,303);
  assert.equal(f.calls[0].couponId,correct.id);
 });
@@ -243,4 +245,32 @@ test('SDK signature, clock tolerance, webhook delivery, duplicate and refund',as
  Object.assign(refund.data,{originalChargedAmount:charge.data.chargedAmount,refundedAmount:charge.data.chargedAmount,refundStatus:'succeeded'});
  assert.equal((await delivery(refund)).status,200);
  assert.equal((await f.access()).plan,'free');
+});
+
+test('a settled payment reconciles list, discount, tax and the actual charge',async t=>{
+ const f=setup(t,'solo-monthly');await f.login();await f.req('checkout?plan=solo-monthly');
+ const e=f.event();
+ const price={total:'3.30',taxAmount:'0.30',listTotal:'5.50',discountAmount:'2.20',subtotal:'5.00'};
+ Object.assign(e.data,{chargedAmount:'3.30',taxAmount:'0.30'});
+ for(const bad of [{total:'3.31'},{discountAmount:'0.00'},{discountAmount:null},{listTotal:'3.30',discountAmount:'0.00'}]){
+   e.data.listPrice={...price,...bad};
+   assert.equal((await f.send(e)).status,401);
+   assert.equal((await f.access()).plan,'free');
+ }
+ e.data.listPrice=price;
+ assert.equal((await f.send(e)).status,200);assert.equal((await f.access()).plan,'solo');
+});
+
+test('the portal must be the exact store page with a live token',async t=>{
+ const f=setup(t);await f.login();await f.req('checkout?plan=solo-monthly');await f.send(f.event());
+ const correct=f.client.auth.createCustomerPortalLink;
+ for(const url of ['https://pancake.waffo.ai/other/STO_fixture#token=fixture',
+   'https://pancake.waffo.ai/consumer/portal/store/STO_fixture?next=other#token=fixture',
+   'https://pancake.waffo.ai/consumer/portal/store/STO_foreign#token=fixture',
+   'https://pancake.waffo.ai/consumer/portal/store/STO_fixture']){
+   f.client.auth.createCustomerPortalLink=async args=>({...await correct(args),portalUrl:url});
+   assert.equal((await f.req('portal')).status,503);
+ }
+ f.client.auth.createCustomerPortalLink=async args=>({...await correct(args),expiresAt:new Date(f.time.now-1).toISOString()});
+ assert.equal((await f.req('portal')).status,503);
 });

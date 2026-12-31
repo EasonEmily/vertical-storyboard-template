@@ -1,4 +1,5 @@
 import {authenticatedCheckoutOrigin,checkoutOrigin as origin,portalOrigin as portal} from './waffo-checkout.mjs';
+import {directProvider,providerFetch} from './waffo-provider.mjs';
 import {readVisitor} from './visitor-auth.mjs';
 import {productionCheckoutOrigin} from '../lib/checkout-readiness.mjs';
 import {quoteSubscription,getSubscriptionPlan} from '../lib/subscription-plans.mjs';
@@ -33,16 +34,17 @@ function verifiedCoupon(plan, product, intro) {
      !Array.isArray(coupon.productIds) || coupon.productIds.length!==1 ||
      coupon.productIds[0]!==product.productId)return null;
   if(intro){
+    if(coupon.redeemBy!=null && !(Date.parse(coupon.redeemBy)>Date.now()+660000))return null;
     if(!plan.introductory || coupon.duration!=='once' || plan.introductory.cycles!==1 ||
        !matches(schedule(plan.id,false),product.standard))return null;
     const regular=plan.renewalAmountCents;
     const discount=regular-plan.introductory.amountCents;
-    const valid=coupon.percentOff==null
-      ? cents(coupon.amountOff?.USD)===discount
-      : coupon.amountOff==null && Number.isFinite(coupon.percentOff) && regular*coupon.percentOff===100*discount;
+    // Waffo discounts the tax-inclusive amount. A flat reduction can
+    // produce a different net charge when tax applies.
+    const valid=coupon.amountOff==null && Number.isFinite(coupon.percentOff) && regular*coupon.percentOff===100*discount;
     return valid?coupon.id:null;
   }
-  if(plan.interval!=='year' || coupon.duration!=='forever' || coupon.amountOff!=null ||
+  if(plan.interval!=='year' || coupon.duration!=='forever' || coupon.redeemBy!==null || coupon.amountOff!=null ||
      coupon.percentOff!==plan.discountPercent || product.listAmountCents!==plan.listAmountCents ||
      product.listAmountCents*(100-coupon.percentOff)!==100*plan.renewalAmountCents)return null;
   return coupon.id;
@@ -58,8 +60,8 @@ export function pancakeAdapter(env,client,trust){
     merchantAccountId!==env.PAYMENT_MERCHANT_ID || !/^STO_[a-zA-Z0-9_-]+$/.test(storeId))throw Error('binding');
  const db=env.DB;
  const scope={environment:'production',origin:productionCheckoutOrigin,projectId:project,providerId:'waffo',merchantAccountId};
- async function evidence(expected,{signal}={}){
-   const e=await trust.readProductionEvidence(expected,{signal});
+ async function evidence(expected,{signal,ownershipOnly=false}={}){
+   const e=await trust.readProductionEvidence(expected,{signal,ownershipOnly});
    if(!matches(scope,e)||e.storeId!==storeId||e.merchantOwnershipConfirmed!==true)return null;
    return {...e,providerWebhookRegistered:e.providerWebhookRegistered===true &&
      e.webhookUrl===scope.origin+'/api/pay/webhook'};
@@ -109,17 +111,19 @@ export function pancakeAdapter(env,client,trust){
       metadata:{project,ref:id,plan:terms.planId},successUrl:scope.origin+'/pricing/?checkout=success'
     });
     const until=Date.parse(response.expiresAt);
-    if(!authenticatedCheckoutOrigin(response.checkoutUrl,response.sessionId)||
+    if(response.warnings?.length||!authenticatedCheckoutOrigin(response.checkoutUrl,response.sessionId)||
+       (proof.storeSlug && new URL(response.checkoutUrl).pathname!=='/store/'+proof.storeSlug+'/checkout/'+response.sessionId)||
        until<=now||until>now+660000||!Number.isFinite(until))return null;
     return {...input,checkoutId:id,createdAtMs:now,expiresAtMs:until,
       providerSessionId:response.sessionId,url:response.checkoutUrl};
   },
   async createPortal(input){
     if(input.customerId!==await buyerFor(input.userId))return null;
-    const result=await client.auth.issueSessionToken({storeId,buyerIdentity:input.customerId,purpose:'portal'});
+    const result=await client.auth.createCustomerPortalLink({storeId,buyerIdentity:input.customerId});
     const url=new URL(result.portalUrl);
-    if(url.origin!==portal||url.username||url.password||!url.pathname.endsWith('/'+storeId)||!result.token)return null;
-    url.hash='token='+encodeURIComponent(result.token);
+    if(result.warnings?.length||!(Date.parse(result.expiresAt)>Date.now())||
+       url.origin!==portal||url.username||url.password||url.search||
+       url.pathname!=='/consumer/portal/store/'+storeId||!/^#token=[A-Za-z0-9._~-]+={0,2}$/.test(url.hash))return null;
     return {...input,url:url.href};
   },
   async verifyNotification({headers,rawBody}){
@@ -154,6 +158,17 @@ export function pancakeAdapter(env,client,trust){
     const paid=cents(d.chargedAmount),tax=cents(d.listPrice?.taxAmount??d.taxAmount);
     if(d.paymentStatus!=='succeeded'||paid===null||tax===null||paid<=tax||
        !Number.isSafeInteger(d.periodNumber)||d.periodNumber<1||d.periodNumber>12001)return null;
+    // Check the settled gross total before comparing net cents to the plan.
+    if(d.listPrice!=null){
+      const {total,listTotal,discountAmount}=d.listPrice;
+      if(cents(total)!==paid || cents(d.listPrice.taxAmount)!==tax)return null;
+      if(listTotal!=null||discountAmount!=null){
+        const list=cents(listTotal),discount=cents(discountAmount);
+        if(list===null||discount===null||list-discount!==paid)return null;
+        const discounted=terms.interval==='year'||(terms.introductoryCycles===1 && d.periodNumber===1);
+        if(discounted!==(discount>0))return null;
+      }
+    }
     const cycle=d.periodNumber-1,months=terms.interval==='year'?12:1;
     const key=JSON.stringify(Object.values(scope));
     const first=cycle?await db.prepare("SELECT anchor_ms FROM subscription_events WHERE scope=? AND checkout_id=? AND subscription_id=? AND kind='paid' AND cycle=0")
@@ -167,11 +182,13 @@ export function pancakeAdapter(env,client,trust){
 }
 export async function withPancake(env){
  const trust=env.SUBSCRIPTION_ADAPTER;
- if(env.SHIPSITE_ENVIRONMENT!=='production'||!env.DB||!trust?.binding||
-    typeof trust.createCheckout==='function'||!env.PAYMENT_PRIVATE_KEY||!env.PAYMENT_MERCHANT_ID)return env;
+ if(env.SHIPSITE_ENVIRONMENT!=='production'||!env.DB||
+    !env.PAYMENT_PRIVATE_KEY||!env.PAYMENT_MERCHANT_ID)return env;
+ if(trust!=null && (!trust.binding || typeof trust.createCheckout==='function'))return env;
+ if(!trust && !env.VST_WAFFO_STORE_ID)return env;
  const {WaffoPancake}=await import('@waffo/pancake-ts');
  const text=env.PAYMENT_PRIVATE_KEY.trim().replace(/\\n/g,'\n');
  const privateKey=text.startsWith('-----BEGIN')?text:'-----BEGIN PRIVATE KEY-----\n'+text+'\n-----END PRIVATE KEY-----';
- const client=new WaffoPancake({merchantId:env.PAYMENT_MERCHANT_ID,privateKey});
- return {...env,SUBSCRIPTION_ADAPTER:pancakeAdapter(env,client,trust)};
+ const client=new WaffoPancake({merchantId:env.PAYMENT_MERCHANT_ID,privateKey,environment:'prod',fetch:providerFetch});
+ return {...env,SUBSCRIPTION_ADAPTER:pancakeAdapter(env,client,trust??directProvider(env,client,project))};
 }

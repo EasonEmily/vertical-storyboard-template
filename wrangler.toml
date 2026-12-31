@@ -39,7 +39,7 @@ enabled = true
 binding = "CF_VERSION_METADATA"
 
 [env.preview.vars]
-NEXT_PUBLIC_SITE_URL = "https://prj-d4b03752-417-vertical-storyb.shipsite-preview.dev"
+NEXT_PUBLIC_SITE_URL = "https://vertical-storyboard-template-preview.bgremoverapp.workers.dev"
 SHIPSITE_ENVIRONMENT = "preview"
 
 [env.production]

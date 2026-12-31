@@ -44,7 +44,7 @@ function context(env, adapter, request) {
 async function ownership(ctx) {
   const signal = AbortSignal.timeout(2000);
   const evidence = await Promise.race([
-    ctx.adapter.readProductionEvidence(ctx.scope, { signal }),
+    ctx.adapter.readProductionEvidence(ctx.scope, { signal, ownershipOnly: true }),
     new Promise(resolve => signal.addEventListener('abort', () => resolve(null), { once: true })),
   ]);
   const age = Date.now() - evidence?.checkedAtMs;
