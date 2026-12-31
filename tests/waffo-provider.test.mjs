@@ -14,14 +14,14 @@ function fixture(){
  for(const [i,id] of order.entries()){
    const productId='PROD_'+String(i).repeat(22),versionId='version'+i,couponId='CPN_'+String(i).repeat(22);
    const price={billingPeriod:i%2?'yearly':'monthly',metadata:'{}',
-     prices:[{currency:'USD',priceInfo:{amount:['5.00','50.00','9.00','90.00'][i],trialAmount:null}}]};
+     prices:[{currency:'USD',priceInfo:{amount:['5.00','40.00','9.00','72.00'][i],trialAmount:null}}]};
    plans[id]={productId,versionId};
    catalog['p'+i]={id:productId,storeId,status:'active',...price};
    catalog['v'+i]=[{id:versionId,productId,isProdVersion:true,...JSON.parse(JSON.stringify(price))}];
-   if(i!==2){
+   if(i===0){
      plans[id].couponId=couponId;
-     catalog['c'+i]={id:couponId,storeId,productIds:[productId],status:'active',duration:i?'forever':'once',
-       discountType:'percentage',percentOff:i?20:40,amountOff:[],maxRedemptions:null,timesRedeemed:0,redeemBy:null};
+     catalog['c'+i]={id:couponId,storeId,productIds:[productId],status:'active',duration:'once',
+       discountType:'percentage',percentOff:40,amountOff:[],maxRedemptions:null,timesRedeemed:0,redeemBy:null};
    }
  }
  const release={...scope,storeId,plans,webhookId:hook.id,acceptanceRef:'test-fixture-only'};
@@ -37,8 +37,8 @@ function fixture(){
      assert.match(query,/LiveCatalog/);
      assert.equal(variables.p3,plans['pro-yearly'].productId);
      assert.equal(variables.c0,plans['solo-monthly'].couponId);
-     assert.equal(variables.c1,plans['solo-yearly'].couponId);
-     assert.equal(variables.c3,plans['pro-yearly'].couponId);
+     assert.equal('c1' in variables,false);
+     assert.equal('c3' in variables,false);
    }
    return {data:query.includes('StoreBinding')?site:catalog,errors:config.errors,warnings:config.warnings};
  }},auth:{async issueSessionToken(options){
@@ -95,9 +95,8 @@ test('every production version, billing period, price and promotion matches the 
  assert.equal(verified.catalog['pro-yearly'].standard.initialAmountCents,7200);
  for(const [item,field,wrong] of [[c.p1,'storeId','foreign'],[c.p2,'billingPeriod','yearly'],[c.p0,'metadata','{"trialDays":30}'],
    [c.p3,'status','inactive'],[c.p3.prices[0],'currency','EUR'],[c.p0.prices[0].priceInfo,'trialAmount','0.50'],
-   [c.v2[0],'isProdVersion',false],[c.v1[0],'id','reviewed-elsewhere'],[c.v3[0].prices[0].priceInfo,'amount','72.00'],
-   [c.c1,'percentOff',10],[c.c1,'duration','once'],[c.c1,'redeemBy','2099-01-01T00:00:00Z'],
-   [c.c3,'productIds',[]],[c.c0,'productIds',[c.p3.id]],[c.c0,'duration','forever'],[c.c0,'percentOff',20],
+   [c.v2[0],'isProdVersion',false],[c.v1[0],'id','reviewed-elsewhere'],[c.v3[0].prices[0].priceInfo,'amount','90.00'],
+   [c.p1.prices[0].priceInfo,'amount','50.00'],[c.c0,'productIds',[c.p3.id]],[c.c0,'duration','forever'],[c.c0,'percentOff',20],
    [c.c0,'status','inactive'],[c.c0,'redeemBy','2000-01-01T00:00:00Z'],[c.c0,'maxRedemptions',0]]){
    const previous=item[field];item[field]=wrong;
    assert.equal(await f.ready(),false,field);item[field]=previous;
@@ -120,5 +119,17 @@ test('buyer history is scoped to the signed-in identity, including later pages a
    f.config.orders=Array.from({length:50},(_,i)=>({...old,id:'closed'+i}));
    f.config.orders.push({...old,status});
    assert.equal((await a.readCustomer(owner)).canSubscribe,false);
+ }
+});
+
+test('legacy annual discounts invalidate the reviewed catalog before checkout',async()=>{
+ for(const id of ['solo-yearly','pro-yearly']){
+   for(const name of ['couponId','promotionCode']){
+     const f=fixture();
+     f.release.plans[id][name]='CPN_'+'z'.repeat(22);
+     f.env.VST_WAFFO_RELEASE=JSON.stringify(f.release);
+     assert.equal(await f.ready(),false);
+     assert.ok(f.config.queries.every(q=>q.includes('StoreBinding')));
+   }
  }
 });

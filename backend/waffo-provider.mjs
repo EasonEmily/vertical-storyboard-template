@@ -15,7 +15,7 @@ const priceFields='billingPeriod metadata prices{currency priceInfo{amount trial
 const couponFields='id storeId status discountType percentOff amountOff{currency display} '+
  'duration productIds maxRedemptions timesRedeemed redeemBy';
 const nonempty=s=>typeof s==='string' && s.length>0 && s===s.trim();
-const discounts=p=>!!p.introductory || p.interval==='year';
+const discounts=p=>!!p.introductory;
 const exact=(value,scope)=>Object.entries(scope).every(([key,v])=>value?.[key]===v);
 const clean=result=>result!=null && [result.errors,result.warnings].every(x=>x==null || (Array.isArray(x)&&!x.length));
 
@@ -49,7 +49,7 @@ function approvedRelease(raw,scope,storeId){
     if(discounts(plan)){
       if(!/^CPN_[A-Za-z0-9]{22}$/.test(p.couponId)||ids.has(p.couponId))return null;
       ids.add(p.couponId);
-    }else if(p.couponId!=null)return null;
+    }else if(p.couponId!=null||p.promotionCode!=null)return null;
   }
   return r;
 }
@@ -76,17 +76,17 @@ function correctPrice(product,plan){
       (metadata.trialDays!=null && ![0,'0'].includes(metadata.trialDays))))return false;
   const usd=product.prices.filter(p=>p.currency==='USD');
   const price=usd[0]?.priceInfo;
-  const expected=plan.listAmountCents??plan.renewalAmountCents;
+  const expected=plan.renewalAmountCents;
   return usd.length===1 && price?.trialAmount==null && typeof price?.amount==='string' &&
     /^\d{1,9}(?:\.\d{1,2})?$/.test(price.amount) && Math.round(Number(price.amount)*100)===expected;
 }
 function liveCoupon(c,item,storeId,plan){
-  if(!exact(c,{id:item.couponId,storeId,status:'active',duration:plan.introductory?'once':'forever'})||
+  if(!exact(c,{id:item.couponId,storeId,status:'active',duration:'once'})||
      !Array.isArray(c.productIds)||c.productIds.length!==1||c.productIds[0]!==item.productId||
      (c.redeemBy!==null && !(plan.introductory && Date.parse(c.redeemBy)>Date.now()+660000))||
      !(c.maxRedemptions===null || (Number.isSafeInteger(c.maxRedemptions)&&Number.isSafeInteger(c.timesRedeemed)&&
        c.timesRedeemed>=0&&c.maxRedemptions>c.timesRedeemed)))return null;
-  if(c.discountType!=='percentage'||c.percentOff!==(plan.introductory?40:plan.discountPercent)||
+  if(c.discountType!=='percentage'||c.percentOff!==40||
      !(c.amountOff===null||(Array.isArray(c.amountOff)&&!c.amountOff.length)))return null;
   return {id:c.id,storeId,environment:'production',active:true,duration:c.duration,
     productIds:c.productIds,redeemBy:c.redeemBy,percentOff:c.percentOff};
@@ -101,7 +101,7 @@ function liveCatalog(data,plans,storeId){
     const coupon=discounts(plan)?liveCoupon(data['c'+i],item,storeId,plan):null;
     if(discounts(plan)&&!coupon)return null;
     const terms=intro=>({...quoteSubscription(plan.id,intro),intervalCount:1,quantity:1,trialDays:0,autoRenew:true});
-    catalog[plan.id]={storeId,published:true,productId:item.productId,listAmountCents:plan.listAmountCents??plan.renewalAmountCents,
+    catalog[plan.id]={storeId,published:true,productId:item.productId,listAmountCents:plan.renewalAmountCents,
       standard:terms(false),intro:plan.introductory?terms(true):null,couponId:coupon?.id,coupon};
   }
   return catalog;

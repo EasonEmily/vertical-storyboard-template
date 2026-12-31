@@ -14,7 +14,7 @@
     {
       "id": "plans",
       "title": "Storyboard plans",
-      "body": "Choose monthly or yearly billing in US dollars. Annual plans include a 20% discount every year. Solo is $40 per year instead of $50. Pro is $72 per year instead of $90. Annual subscriptions renew at the discounted price until canceled.",
+      "body": "Choose monthly or yearly billing in US dollars. Solo costs $40 per year and Pro costs $72 per year. Annual plans renew at the same price each year until canceled.",
       "items": [
         {
           "title": "Free",

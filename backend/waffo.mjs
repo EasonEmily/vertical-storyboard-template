@@ -24,30 +24,21 @@ function schedule(id,intro){
 const matches=(terms,actual)=>terms&&actual&&Object.entries(terms).every(([k,v])=>actual[k]===v);
 
 // Verified provider catalog facts, never taken from checkout query parameters.
-// Both discounts require an active coupon scoped to exactly this product.
-// Never redirect a customer to an undiscounted fallback if evidence is missing.
-function verifiedCoupon(plan, product, intro) {
+// Only the initial Solo month uses a coupon. A fixed price must never
+// inherit a legacy annual discount or expose a promotion entry field.
+function introductoryCoupon(plan, product) {
   const coupon=product?.coupon;
-  if(!plan || !coupon || !/^CPN_[a-zA-Z0-9_-]+$/.test(coupon.id) ||
+  if(!plan?.introductory || !coupon || !/^CPN_[a-zA-Z0-9_-]+$/.test(coupon.id) ||
      coupon.id!==product.couponId || coupon.storeId!==product.storeId ||
      coupon.environment!=='production' || coupon.active!==true ||
      !Array.isArray(coupon.productIds) || coupon.productIds.length!==1 ||
-     coupon.productIds[0]!==product.productId)return null;
-  if(intro){
-    if(coupon.redeemBy!=null && !(Date.parse(coupon.redeemBy)>Date.now()+660000))return null;
-    if(!plan.introductory || coupon.duration!=='once' || plan.introductory.cycles!==1 ||
-       !matches(schedule(plan.id,false),product.standard))return null;
-    const regular=plan.renewalAmountCents;
-    const discount=regular-plan.introductory.amountCents;
-    // Waffo discounts the tax-inclusive amount. A flat reduction can
-    // produce a different net charge when tax applies.
-    const valid=coupon.amountOff==null && Number.isFinite(coupon.percentOff) && regular*coupon.percentOff===100*discount;
-    return valid?coupon.id:null;
-  }
-  if(plan.interval!=='year' || coupon.duration!=='forever' || coupon.redeemBy!==null || coupon.amountOff!=null ||
-     coupon.percentOff!==plan.discountPercent || product.listAmountCents!==plan.listAmountCents ||
-     product.listAmountCents*(100-coupon.percentOff)!==100*plan.renewalAmountCents)return null;
-  return coupon.id;
+     coupon.productIds[0]!==product.productId || coupon.duration!=='once' ||
+     (coupon.redeemBy!=null && !(Date.parse(coupon.redeemBy)>Date.now()+660000)) ||
+     plan.introductory.cycles!==1 || !matches(schedule(plan.id,false),product.standard))return null;
+  const regular=plan.renewalAmountCents;
+  const discount=regular-plan.introductory.amountCents;
+  const valid=coupon.amountOff==null && Number.isFinite(coupon.percentOff) && regular*coupon.percentOff===100*discount;
+  return valid?coupon.id:null;
 }
 
 // Server-only. Read ownership, product terms, registered callback and acceptance
@@ -90,13 +81,15 @@ export function pancakeAdapter(env,client,trust){
     const product=proof?.catalog?.[terms.planId];
     const plan=getSubscriptionPlan(terms.planId);
     const annual=plan?.interval==='year';
-    const couponId=(annual||intro)?verifiedCoupon(plan,product,intro):null;
+    const couponId=intro?introductoryCoupon(plan,product):null;
     if(!proof || proof.acceptanceReleased!==true || proof.providerWebhookRegistered!==true ||
        proof.productionCheckoutAvailable!==true || !Number.isSafeInteger(proof.checkedAtMs) ||
        now<proof.checkedAtMs||now-proof.checkedAtMs>300000||!product||product.published!==true ||
        product.storeId!==storeId||!/^PROD_[a-zA-Z0-9_-]+$/.test(product.productId)||
        !matches(schedule(terms.planId,intro),terms)||!matches(terms,intro?product.intro:product.standard)||
-       ((intro||annual)&&!/^CPN_[a-zA-Z0-9_-]+$/.test(couponId))||customerId!==await buyerFor(userId))return null;
+       (annual&&(product.listAmountCents!==plan.renewalAmountCents||product.couponId!=null||
+         product.coupon!=null||product.promotionCode!=null))||
+       (intro&&!/^CPN_[a-zA-Z0-9_-]+$/.test(couponId))||customerId!==await buyerFor(userId))return null;
     // Never store the hosted URL, which contains a short-lived buyer token.
     // Reserve a single active intent before calling the provider. Fail closed
     // after an ambiguous response instead of creating another payable link.
@@ -165,7 +158,7 @@ export function pancakeAdapter(env,client,trust){
       if(listTotal!=null||discountAmount!=null){
         const list=cents(listTotal),discount=cents(discountAmount);
         if(list===null||discount===null||list-discount!==paid)return null;
-        const discounted=terms.interval==='year'||(terms.introductoryCycles===1 && d.periodNumber===1);
+        const discounted=terms.introductoryCycles===1 && d.periodNumber===1;
         if(discounted!==(discount>0))return null;
       }
     }
