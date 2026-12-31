@@ -7,7 +7,18 @@ import {compose,readPhoto} from './paper';
 import {ReviewFields,ReviewPrintSheet,reviewExample,reviewForPrint,type ReviewShot} from './TikTokReview';
 import styles from './tiktok-review.module.css';
 
-type BoardShot=ReviewShot&{time?:string;caption?:string;position?:string;eyeline?:string};
+type BoardShot=ReviewShot&{time?:string;caption?:string;position?:string;eyeline?:string;pose?:string;hold?:string};
+const animationFields=[
+ {key:'time',label:'Time range',hint:'0.00–0.50 s'},
+ {key:'hold',label:'Hold time',hint:'0 s'},
+ {key:'pose',label:'Key pose',hint:'Body and limb positions'},
+ {key:'note',label:'Action',hint:'What moves, in which direction and how fast?'},
+] as const;
+type AnimationFrame=Record<(typeof animationFields)[number]['key'],string>;
+type AnimationExample=readonly [AnimationFrame,AnimationFrame,AnimationFrame];
+function animationForPrint(shot:BoardShot){
+ return {...shot,note:animationFields.map(({key,label})=>`${label}: ${shot[key]??''}`).join('\n')};
+}
 const dialogueFields=[
  {key:'position',label:'Character position',hint:'Who is where in the frame?'},
  {key:'eyeline',label:'Eyeline direction',hint:'Screen left or screen right?'},
@@ -37,10 +48,11 @@ function shortsSheet(example:ShortsExample){
  sheet.shots.splice(0,3,...example.map(({time,action,caption},id)=>({id,time,note:action,caption})));
  return sheet;
 }
-export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shortsExample}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok'|'dialogue';notesFirst?:boolean;musicExample?:readonly string[];shortsExample?:ShortsExample}){
+export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shortsExample,animationExample}:{ui:UiStrings;initialNotes?:readonly string[];mode?:'tiktok'|'dialogue';notesFirst?:boolean;musicExample?:readonly string[];shortsExample?:ShortsExample;animationExample?:AnimationExample}){
  const shorts=!!shortsExample;
  const tiktok=mode==='tiktok'&&!shorts;
  const dialogue=mode==='dialogue'&&!shorts;
+ const animation=!shorts&&!tiktok&&!dialogue?animationExample:undefined;
  const defaultFrames=tiktok||dialogue?2:3;
  const [board,set]=useState(()=>shortsExample?shortsSheet(shortsExample):fresh(initialNotes,defaultFrames)), [past,back]=useState<Sheet[]>([]), [future,ahead]=useState<Sheet[]>([]);
  const [moving,move]=useState<number>(), [badPhoto,bad]=useState<number>(),[loading,load]=useState<number>();
@@ -50,7 +62,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
  const preview=useRef<HTMLDivElement>(null);
  const inputs=useRef<HTMLFieldSetElement>(null);
  const {shots,frames,paper}=board, visible=shots.slice(0,frames);
- const filled=!!board.shootingNotes?.trim()||visible.some(s=>s.image||s.note.trim()||(dialogue&&(s.position?.trim()||s.eyeline?.trim()))||(shorts&&(s.time?.trim()||s.caption?.trim()))||(tiktok&&(s.moveTo?.trim()||s.recheck?.trim())));
+ const filled=!!board.shootingNotes?.trim()||visible.some(s=>s.image||s.note.trim()||(animation&&(s.time?.trim()||s.pose?.trim()||s.hold?.trim()))||(dialogue&&(s.position?.trim()||s.eyeline?.trim()))||(shorts&&(s.time?.trim()||s.caption?.trim()))||(tiktok&&(s.moveTo?.trim()||s.recheck?.trim())));
  const busy=state==='working'||loading!==undefined;
  const ready=result&&result.sheet===board&&result.tiktok===tiktok&&(!tiktok||loading===undefined)?result:undefined;
  useEffect(()=>()=>{if(result)URL.revokeObjectURL(result.url)},[result]);
@@ -59,6 +71,15 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
  }
  function patch(i:number,values:Partial<BoardShot>){change({...board,shots:shots.map((s,j)=>j===i?{...s,...values}:s)})}
  function noteField(shot:BoardShot,i:number){
+  if(animation)return <>{animationFields.map(({key,label,hint})=>{
+   const props={name:`${key==='note'?'action':key}-${i+1}`,'aria-label':`${label} — Frame ${i+1}`,placeholder:hint,value:shot[key]??''};
+   return <label className="animation-field" key={key}>
+    {label}
+    {key==='time'||key==='hold'?
+     <input type="text" {...props} onChange={e=>patch(i,{[key]:e.target.value})}/>:
+     <textarea {...props} rows={2} data-tool-input={key==='note'&&i===0?'notes':undefined} onChange={e=>patch(i,{[key]:e.target.value})}/>}
+   </label>;
+  })}</>;
   if(tiktok)return <ReviewFields shot={shot} number={i+1} onChange={values=>patch(i,values)}/>;
   if(dialogue)return <>{dialogueFields.map(({key,label,hint})=><label className="dialogue-field" key={key}>
    {label}
@@ -72,6 +93,16 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
    {action}
    <label>Caption<textarea rows={2} name={`caption-${i+1}`} aria-label={`${beats[i]} caption`} value={shot.caption??''} onChange={e=>patch(i,{caption:e.target.value})}/></label>
   </>;
+ }
+ function loadAnimationExample(){
+  if(!animation||busy)return;
+  const edited=frames!==3||future.length>0||shots.some(s=>s.image||s.note||s.time||s.pose||s.hold);
+  if(edited&&!window.confirm('Replace all frames, including hidden frames, with the three-frame jump example? You can undo this change.'))return;
+  const next=fresh();
+  next.paper=paper;
+  animation.forEach((frame,id)=>{next.shots[id]={id,...frame}});
+  change(next);
+  requestAnimationFrame(()=>inputs.current?.querySelector<HTMLInputElement>('[name="time-1"]')?.focus());
  }
  function loadShortsExample(){
   if(!shortsExample||busy)return;
@@ -133,7 +164,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
     let current=ready;
     if(!current){
-     const printShots=tiktok?visible.map(reviewForPrint):dialogue?visible.map(dialogueForPrint):visible;
+     const printShots=tiktok?visible.map(reviewForPrint):dialogue?visible.map(dialogueForPrint):animation?visible.map(animationForPrint):visible;
      const {pages,blob}=shorts?shootingScript(visible,board.shootingNotes):await compose(printShots,ui,report,paper);
      current={sheet:board,tiktok,pages,url:URL.createObjectURL(blob)};save(current);
     }
@@ -143,7 +174,7 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
    }catch{status('error')}
  }
  const historyControls=<div className="history"><button disabled={busy||!past.length} onClick={()=>change(past[past.length-1],past.slice(0,-1),[board,...future])}>{ui.undo}</button><button disabled={busy||!future.length} onClick={()=>change(future[0],[...past,board],future.slice(1))}>{ui.redo}</button></div>;
- return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok||shorts||dialogue?'true':undefined}>
+ return <div data-tool="board" data-capability="board" data-operation="board" className={tiktok?styles.review:undefined} data-clarity-mask={tiktok||shorts||dialogue||animation?'true':undefined}>
   <ToolFrame id="board" label={shorts?'YouTube Shorts shooting script':ui.board} className="editor" state={state} error={shorts?'script_failed':'pdf_failed'}>
    <fieldset ref={inputs} disabled={busy}>
    {!shorts&&<div className="tools">
@@ -187,6 +218,10 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
     <button type="button" disabled={busy} onClick={loadExample}>Load 2-shot example</button>
    </div>}
   </ToolFrame>
+  {animation&&<div className="animation-example" data-shipsite-sample="">
+   <p><strong>Try a jump in one fixed 9:16 shot.</strong> Keep the whole character in view through takeoff, a pause in midair and a landing on the same floor mark.</p>
+   <button type="button" className="ss-secondary" disabled={busy} onClick={loadAnimationExample}>Load jump example</button>
+  </div>}
   {dialogue&&<div className="dialogue-example" data-shipsite-sample="">
    <h2 className="text-heading">Try a mismatched reverse shot</h2>
    <p>In this café scene, Mina and Leo both look screen right. Keep Mina looking screen right in Shot 1 and change Leo’s eyeline in Shot 2 to <strong>Screen left</strong> so they look at each other.</p>
