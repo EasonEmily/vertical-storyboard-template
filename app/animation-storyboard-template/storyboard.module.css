@@ -1,0 +1,207 @@
+.hero {
+  row-gap: var(--space-2xs);
+  padding-block-end: var(--ss-group);
+}
+
+.hero :global(.ss-hero-head) h1 {
+  margin-block-end: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-s);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.hero :global(.editor) {
+  padding: clamp(0.625rem, 2vw, 1.5rem);
+}
+
+.hero :global(.frames[data-count]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 22rem));
+  justify-content: center;
+  align-items: start;
+  gap: var(--space-s);
+  margin: var(--space-s) 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.hero :global(.frames[data-count='2']) {
+  grid-template-columns: repeat(2, minmax(0, 22rem));
+}
+
+.hero :global(.shot) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 28%, 5.25rem);
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+  max-width: none;
+  padding: clamp(0.625rem, 1.25vw, 1rem);
+  background: var(--surface-alt);
+  border-radius: var(--radius);
+}
+
+.hero :global(.number),
+.hero :global(.animation-field:has(textarea)),
+.hero :global(.remove),
+.hero :global(.shot [role='alert']) {
+  grid-column: 1 / -1;
+}
+
+.hero :global(.number) {
+  border-bottom: 1px solid var(--line);
+}
+
+.hero :global(.moves) {
+  position: static;
+  flex-basis: 100%;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-radius: 6px;
+}
+
+.hero :global(.animation-field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.hero :global(.animation-field input),
+.hero :global(.animation-field textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  background: white;
+}
+
+.hero :global(.animation-field textarea) {
+  min-height: 4.25rem;
+  resize: vertical;
+}
+
+.hero :global(.animation-field input::placeholder),
+.hero :global(.animation-field textarea::placeholder) {
+  color: #466b61;
+  opacity: 1;
+}
+
+.hero :global(.photo) {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  align-self: center;
+  width: 100%;
+  margin: 0;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.hero :global(.photo span) {
+  padding: 0.15rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.hero :global(.editor progress) {
+  margin-top: var(--space-xs);
+}
+
+.hero :global(.animation-example) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-s);
+  margin: var(--ss-group) auto 0;
+  max-width: 52rem;
+  padding: var(--space-s);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface-alt);
+}
+
+.hero :global(.animation-example p) {
+  flex: 1 1 22rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.guide {
+  padding-block-start: var(--space-s);
+}
+
+@media (max-width: 54rem) {
+  .hero :global(.frames[data-count]) {
+    grid-template-columns: minmax(0, 32rem);
+    margin-block: var(--space-xs);
+  }
+}
+
+@media (max-width: 30rem) {
+  .hero {
+    padding-block-start: var(--space-xs);
+  }
+
+  .hint {
+    margin-bottom: var(--space-xs);
+    line-height: 1.35;
+  }
+
+  .hero :global(.editor .tools) {
+    gap: 0.25rem 0.625rem;
+  }
+
+  .hero :global(.shot) {
+    column-gap: 0.5rem;
+  }
+
+  .hero :global(.editor .finish .ss-action),
+  .hero :global(.animation-example button) {
+    width: 100%;
+    align-items: stretch;
+  }
+}
+
+@media print {
+  .page :global(.editor) {
+    border: 0;
+    container-type: normal;
+  }
+
+  .page :global(.proof img) {
+    break-inside: avoid;
+  }
+
+  .page :global(.animation-example),
+  .page :global([data-chrome]),
+  .page :global(.skip-link),
+  .page :global(.ss-section),
+  .page :global(.tools),
+  .page :global(.finish),
+  .page :global(.editor button),
+  .page :global(.photo span),
+  .page :global(.photo svg),
+  .page :global(.receipt),
+  .hint {
+    display: none;
+  }
+
+  .hero :global(.shot) {
+    break-inside: avoid;
+  }
+}
