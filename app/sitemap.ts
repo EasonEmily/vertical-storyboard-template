@@ -111,6 +111,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const animationStoryboardUrl = absoluteSiteUrl("/animation-storyboard-template/");
+  if (!primary.some((item) => item.url === animationStoryboardUrl)) {
+    primary.push({
+      url: animationStoryboardUrl,
+      lastModified: "2026-12-26",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>
