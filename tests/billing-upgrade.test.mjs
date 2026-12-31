@@ -83,3 +83,22 @@ test('existing paid data survives a failed upgrade, retry and replay of migratio
   assert.equal(db.prepare('SELECT count(*) AS n FROM subscription_refunds').get().n, 1);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
+
+test('an incompatible refund ledger stops the upgrade before replacing the paid-period view', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(read('migrations/0002_subscriptions.sql'));
+  db.exec(`
+    CREATE TABLE subscription_refunds (
+      scope TEXT, event_id TEXT, charge_id TEXT, amount_cents INTEGER,
+      PRIMARY KEY(scope,event_id)
+    );
+    INSERT INTO subscription_refunds VALUES ('site','legacy','charge',4000);
+  `);
+  const schema = () => db.prepare('SELECT name,sql FROM sqlite_master ORDER BY name').all();
+  const before = schema();
+  assert.throws(() => db.exec(read('migrations/0004_subscription_refunds.sql')), /no such column: r.refund_id/);
+  assert.deepEqual(schema(), before);
+  assert.equal(db.prepare('SELECT amount_cents FROM subscription_refunds').get().amount_cents, 4000);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM subscription_paid_periods').get().n, 0);
+});

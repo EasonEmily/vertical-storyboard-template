@@ -93,6 +93,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     });
   }
+  const youtubeShortsUrl = absoluteSiteUrl("/youtube-shorts-storyboard-template/");
+  if (!primary.some((item) => item.url === youtubeShortsUrl)) {
+    primary.push({
+      url: youtubeShortsUrl,
+      lastModified: "2026-12-25",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
+  const twoPersonDialogueUrl = absoluteSiteUrl("/two-person-dialogue-storyboard/");
+  if (!primary.some((item) => item.url === twoPersonDialogueUrl)) {
+    primary.push({
+      url: twoPersonDialogueUrl,
+      lastModified: "2026-12-27",
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
   // Locale pages ship in the same sitemap under their public /{code}/ paths;
   // a site without locales contributes nothing here.
   const locales: MetadataRoute.Sitemap = (siteConfig.locales ?? []).flatMap((locale) =>

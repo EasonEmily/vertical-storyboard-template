@@ -6,6 +6,11 @@ CREATE TABLE IF NOT EXISTS subscription_refunds (
  PRIMARY KEY(scope,refund_id), UNIQUE(scope,event_id),
  FOREIGN KEY(scope,checkout_id) REFERENCES subscription_checkouts(scope,checkout_id)
 );
+-- A legacy table can share this name but lack the fields used by the new
+-- ledger. Resolve the columns before changing the existing entitlement view.
+SELECT r.scope, r.refund_id, r.event_id, r.subscription_id, r.checkout_id,
+       r.charge_id, r.refunded_cents, r.original_cents, r.occurred_ms
+FROM subscription_refunds AS r LIMIT 0;
 CREATE INDEX IF NOT EXISTS subscription_refunds_charge ON subscription_refunds(scope,charge_id);
 DROP VIEW IF EXISTS subscription_paid_periods;
 CREATE VIEW subscription_paid_periods AS
