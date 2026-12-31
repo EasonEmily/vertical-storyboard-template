@@ -1,0 +1,204 @@
+.page {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hero {
+  row-gap: var(--space-2xs);
+  padding-block-end: var(--ss-group);
+}
+
+.hero :global(.ss-hero-head) h1 {
+  margin-block-end: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-s);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.hero :global(.editor) {
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  background: #def8ee;
+  border-color: #48756b;
+  border-radius: 16px;
+}
+
+.hero :global(.editor fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hero :global(.frames[data-count]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-s);
+  margin: 0 0 var(--space-s);
+  padding: 0;
+  overflow: visible;
+}
+
+.hero :global(.shot) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+  max-width: none;
+  padding: var(--space-s);
+  background: white;
+  border: 1px solid #86b9aa;
+  border-radius: 12px;
+}
+
+.hero :global(.shorts-heading) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: Figtree, sans-serif;
+  font-size: var(--step-1);
+  line-height: 1.2;
+}
+
+.hero :global(.shorts-heading span) {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: #005548;
+  color: white;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero :global(.editor label) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.hero :global(.editor input),
+.hero :global(.editor textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.625rem;
+  border: 1.5px solid #48756b;
+  border-radius: 6px;
+  background: white;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.hero :global(.editor input) {
+  font-variant-numeric: tabular-nums;
+}
+
+.hero :global(.editor textarea) {
+  resize: vertical;
+  height: auto;
+}
+
+.hero :global(.editor .note textarea) {
+  height: auto;
+  min-height: 8.25rem;
+}
+
+.hero :global(.editor .shorts-notes textarea) {
+  min-height: 4.25rem;
+}
+
+.hero :global(.editor .finish) {
+  margin-top: var(--space-s);
+  gap: 0.5rem 1rem;
+}
+
+.hero :global(.editor .history) {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.hero :global(.editor button) {
+  min-height: 44px;
+}
+
+.hero :global(.editor [data-tool-run]) {
+  padding-inline: var(--space-m);
+  font-size: var(--step-0);
+}
+
+.hero :global(.shorts-example) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+  margin-top: var(--space-s);
+  text-align: center;
+}
+
+.hero :global(.shorts-example button) {
+  background: white;
+}
+
+.hero :global(.shorts-example button:hover) {
+  background: #def8ee;
+}
+
+.guide {
+  padding-block-start: var(--space-s);
+}
+
+.steps {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+
+.steps li + li {
+  margin-top: var(--space-xs);
+}
+
+@container ss-tool (max-width: 48rem) {
+  .hero :global(.frames[data-count]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+  }
+
+  .hero :global(.shot) {
+    padding: var(--space-xs);
+    gap: var(--space-2xs);
+  }
+
+  .hero :global(.editor .finish .ss-action) {
+    width: 100%;
+    min-width: 0;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 420px) {
+  .hero {
+    padding-block-start: var(--space-xs);
+  }
+
+  .hero :global(.ss-hero-head) h1 {
+    font-size: 1.65rem;
+  }
+
+  .hint {
+    margin-bottom: var(--space-xs);
+    line-height: 1.35;
+  }
+
+  .hero :global(.editor [data-tool-run]) {
+    padding-inline: 0.5rem;
+  }
+}
