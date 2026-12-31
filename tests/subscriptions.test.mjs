@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import worker from '../worker.mjs';
 import { createSubscriptionHandler, recordSubscriptionUse, releaseSavedProject } from '../backend/subscriptions.mjs';
@@ -354,4 +354,76 @@ for(const tier of ['solo','pro'])test(tier+' editor grants are bound to account,
  assert.equal((await cmd('export',undefined,{key:id})).status,409);
  f.clock.now=feb;
  assert.equal((await cmd('save')).status,403);
+});
+
+for (const plan of ['solo-monthly','solo-yearly','pro-monthly','pro-yearly']) {
+  test('closed policy prevents direct and inline checkout for '+plan, async t=>{
+   const f=fixture(t);
+   for(const user of ['alice',null]) for (const headers of [{},{'X-Shipsite-Checkout':'inline-v1'}]){
+     const resp=await worker.fetch(f.request('checkout?plan='+plan,user,headers),f.env)
+     assert.equal(resp.status,503)
+     assert.equal(resp.headers.get('Location'),null)
+     assert.equal((await resp.json()).redirect,undefined)
+   }
+   assert.equal(f.calls.checkouts.length,0)
+  })
+}
+
+for(const [tier,slots,uses,amountCents] of [['solo',20,40,4000],['pro',80,120,7200]])test(tier+' concurrent editor attempts, monthly rollover and account isolation',async t=>{
+ const f=fixture(t)
+ await f.buy(tier+'-yearly')
+ await f.notify(f.event({amountCents,endMs:Date.UTC(2029,0,31,12)}))
+ const library=(await (await f.get('editor')).json()).library
+ const cmd=async(kind,extra={},user='alice')=>{
+   const body=JSON.stringify({kind,id:crypto.randomUUID(),library,...extra})
+   return f.handler(new Request(origin+'/api/pay/editor',{method:'POST',headers:{
+     'cookie':'test-session='+user,Origin:origin,'Content-Type':'application/json',
+     'X-Requested-With':'fetch','Content-Length':String(body.length)},body}),f.env)
+ }
+ const key=crypto.randomUUID()
+ assert.equal((await cmd('save',{id:key})).status,200)
+ const burst=async(kind,n,limit)=>{
+   const responses=await Promise.all(Array.from({length:n},()=>cmd(kind,{key})))
+   assert.equal(responses.filter(x=>x.ok).length,limit)
+   assert.equal(responses.filter(x=>x.status===409).length,n-limit)
+ }
+ await burst('copy',slots+2,slots-1)
+ await burst('export',uses+3,uses)
+ assert.equal((await cmd('export',{key},'bob')).status,403)
+ assert.deepEqual((await f.access()).used,{usesPerMonth:uses,copiesPerMonth:slots-1,savedProjects:slots})
+ f.clock.now=feb
+ assert.deepEqual((await f.access()).used,{usesPerMonth:0,copiesPerMonth:0,savedProjects:slots})
+ assert.equal((await cmd('export',{key})).status,200)
+ assert.equal((await cmd('save')).status,409)
+})
+
+// Transactional SQLite rehearsal only. The deployed D1 binding must be checked separately.
+test('subscription migrations roll back and reapply without losing existing records', t=>{
+  const sql=new DatabaseSync(':memory:')
+  t.after(()=>sql.close())
+  const migrations=readdirSync(new URL('../migrations/',import.meta.url)).filter(f=>/^000[1-6]_.*\.sql$/.test(f)).sort().map(f=>readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'))
+  assert.equal(migrations.length,6)
+  sql.exec('PRAGMA foreign_keys=ON;')
+  for(const m of migrations.slice(0,2))sql.exec(m)
+  sql.exec("INSERT INTO shipsite_events (id,name) VALUES ('qa','preserve'); INSERT INTO subscription_customers VALUES ('offline','example','seed');")
+  const schema=()=>sql.prepare("select type,name,sql from sqlite_master order by type,name").all()
+  const before=schema()
+  for(const m of migrations.slice(2)){
+   sql.exec("SAVEPOINT dryrun")
+   sql.exec(m)
+   sql.exec("ROLLBACK TO dryrun;RELEASE dryrun")
+   assert.deepEqual(schema(),before)
+  }
+  sql.exec("SAVEPOINT batch")
+  for(const m of migrations.slice(2))sql.exec(m)
+  assert.equal(sql.prepare('pragma foreign_key_check').all().length,0)
+  sql.exec('ROLLBACK TO batch;RELEASE batch;')
+  assert.deepEqual(schema(),before)
+  for(const m of migrations.slice(2))sql.exec(m)
+  const after=schema()
+  for(const m of migrations)sql.exec(m)
+  assert.deepEqual(after,schema())
+  assert.equal(sql.prepare("select count(*) as n from shipsite_events where id='qa'").get().n,1)
+  assert.equal(sql.prepare("select count(*) as n from subscription_customers where user_id='example'").get().n,1)
+  assert.equal(sql.prepare('pragma integrity_check').get().integrity_check,'ok')
 });
