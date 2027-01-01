@@ -80,11 +80,29 @@ form[data-shipsite-contact] button:disabled{background:#46685e;cursor:wait}
 .subscription-choice button:disabled{opacity:.65;cursor:wait}
 .subscription-soon{font-weight:700;color:#345e51}
 .subscription-choice [role=alert]{color:#8e1630}
-.pricing-account{max-width:40rem;margin-inline:auto;width:100%;scroll-margin-top:5rem}
-.pricing-account [data-shipsite-account='signed-out']{justify-items:start}
-.pricing-account [data-shipsite-account='signed-in']{background:#fff;border-radius:14px;padding:16px;overflow-wrap:anywhere}
-.pricing-account [data-shipsite-account='signed-in'] :is(a,button){text-decoration:underline;text-underline-offset:4px;min-height:40px}
-.pricing-account [data-shipsite-billing-portal]{font-weight:700!important}
+/* Header.actions stays visible when the navigation links move into the drawer. */
+.ss-header-row .wordmark{min-inline-size:0}
+.ss-header-row .wordmark img{flex:none}
+.ss-header-actions .site-account{min-inline-size:0}
+.site-account > :is([data-shipsite-google-login],button[aria-expanded]){min-block-size:44px;min-inline-size:0}
+.site-account > a[data-shipsite-google-login]:hover{background:#003930!important}
+.ss-header-menu > summary{min-inline-size:44px;min-block-size:44px;justify-content:center}
+.ss-header-actions :is(a,button,summary):focus-visible{outline:3px solid #a01840;outline-offset:3px}
+/* Leave room for the adjacent drawer toggle and keep all account actions reachable. */
+.site-account > button[aria-expanded] + div{
+  box-sizing:border-box;min-width:0!important;inline-size:min(20rem,calc(100cqi - 3.5rem));
+  max-block-size:calc(100svh - 6rem);overflow-y:auto;white-space:normal;overflow-wrap:anywhere;
+}
+.site-account > button[aria-expanded] + div :is(a,button){min-block-size:44px}
+.site-account > button[aria-expanded] + div :is(a,button):hover{background:#dff8ef!important}
+.site-account [data-shipsite-billing-portal]{font-weight:700!important}
+@container ss-nav (width < 26rem){
+  .ss-header-row .wordmark{gap:4px;font-size:.875rem}
+  .ss-header-row .wordmark img{width:28px;height:28px}
+  .ss-header-row .wordmark > span{white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+}
+/* Keep existing /pricing/#account links near the shared account control. */
+.pricing #account{scroll-margin-block-start:5rem}
 .subscription-limits{display:grid;gap:4px;font-variant-numeric:tabular-nums}
 .pricing .tier{min-width:0}
 @media(max-width:660px){.pricing .ss-plans{grid-template-columns:minmax(0,1fr)}.subscription-choice .subscription-button{width:100%}}

@@ -1,3 +1,4 @@
+import { authenticatedCheckoutOrigin, checkoutOrigin as waffoCheckoutOrigin } from './waffo-checkout.mjs';
 import { checkoutHandoff } from '../lib/shipsite-checkout.mjs';
 import { productionCheckoutOrigin } from '../lib/checkout-readiness.mjs';
 import { getSubscriptionPlan, quoteSubscription, subscriptionPlans } from '../lib/subscription-plans.mjs';
@@ -43,7 +44,7 @@ function context(env, adapter, request) {
 async function ownership(ctx) {
   const signal = AbortSignal.timeout(2000);
   const evidence = await Promise.race([
-    ctx.adapter.readProductionEvidence(ctx.scope, { signal }),
+    ctx.adapter.readProductionEvidence(ctx.scope, { signal, ownershipOnly: true }),
     new Promise(resolve => signal.addEventListener('abort', () => resolve(null), { once: true })),
   ]);
   const age = Date.now() - evidence?.checkedAtMs;
@@ -166,7 +167,12 @@ async function checkout(ctx, userId, url) {
   if (!same(hosted, owner) || !id(hosted.checkoutId) || !same(hosted.terms, expected) ||
       !timestamp(hosted.createdAtMs) || !timestamp(hosted.expiresAtMs) || hosted.createdAtMs > now ||
       hosted.expiresAtMs <= now || hosted.expiresAtMs <= hosted.createdAtMs) return fail();
-  const redirect = hostedRedirect(hosted.url, ctx.checkoutOrigin);
+  let expectedOrigin = ctx.checkoutOrigin;
+  if (ctx.scope.providerId === 'waffo' && expectedOrigin === waffoCheckoutOrigin) {
+    expectedOrigin = authenticatedCheckoutOrigin(hosted.url, hosted.providerSessionId);
+    if (!expectedOrigin) return fail();
+  }
+  const redirect = hostedRedirect(hosted.url, expectedOrigin);
   if (redirect.status !== 303) return redirect;
   const intro = expected.introductoryCycles === 1 ? 1 : 0;
   // A second connection cannot replace a checkout's owner or reserve a
@@ -240,10 +246,11 @@ async function notification(ctx, request) {
   // caller's JSON here or infer the provider from a request header.
   const event = await ctx.adapter.verifyNotification({ scope: ctx.scope, headers: request.headers, rawBody });
   if (!event || event.verified !== true) return fail('invalid_signature', 401);
+  if (event.ignored === true && same(event,ctx.scope)) return reply({received:true,ignored:true});
   if (!same(event, ctx.scope) || ![event.eventId, event.checkoutId, event.subscriptionId,
       event.customerId, event.userId].every(id) || !Number.isSafeInteger(event.revision) || event.revision < 0 ||
       !timestamp(event.occurredAtMs) || event.occurredAtMs > Date.now() ||
-      !['paid', 'failed', 'canceled', 'expired'].includes(event.kind)) return fail('invalid_notification', 400);
+      !['paid', 'failed', 'canceled', 'expired','refunded'].includes(event.kind)) return fail('invalid_notification', 400);
   const checkout = await ctx.db.prepare(`SELECT * FROM subscription_checkouts
     WHERE scope = ? AND checkout_id = ? AND user_id = ? AND customer_id = ?`)
     .bind(ctx.key, event.checkoutId, event.userId, event.customerId).first();
@@ -252,6 +259,28 @@ async function notification(ctx, request) {
   const paid = event.kind === 'paid';
   if (!expected || !same(event.terms, expected) || (paid && !validPayment(event, checkout, expected))) {
     return fail('payment_mismatch', 422);
+  }
+  if (event.kind === 'refunded') {
+    // The provider reports refunds gross of tax. Revoke just that payment's
+    // period once its entire original charge has been returned.
+    if (!id(event.refundId) || !id(event.chargeId) || event.currency !== 'USD' || event.settled !== true ||
+        !Number.isSafeInteger(event.refundedCents) || !Number.isSafeInteger(event.originalCents) ||
+        event.refundedCents < 1 || event.refundedCents > event.originalCents) return fail('refund_mismatch',422);
+    const saved=await ctx.db.prepare(`INSERT INTO subscription_refunds
+      (scope,refund_id,event_id,subscription_id,checkout_id,charge_id,refunded_cents,original_cents,occurred_ms)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM subscription_events
+        WHERE scope=? AND checkout_id=? AND subscription_id=? AND charge_id=? AND kind='paid' AND amount_cents<=?)
+      AND NOT EXISTS (SELECT 1 FROM subscription_refunds WHERE scope=? AND charge_id=? AND original_cents<>?)
+      AND COALESCE((SELECT SUM(refunded_cents) FROM subscription_refunds WHERE scope=? AND charge_id=?),0)<=?
+      ON CONFLICT DO NOTHING`).bind(ctx.key,event.refundId,event.eventId,event.subscriptionId,event.checkoutId,
+        event.chargeId,event.refundedCents,event.originalCents,event.occurredAtMs,
+        ctx.key,event.checkoutId,event.subscriptionId,event.chargeId,event.originalCents,
+        ctx.key,event.chargeId,event.originalCents,ctx.key,event.chargeId,event.originalCents-event.refundedCents).run();
+    if (saved.meta?.changes===1) return reply({received:true});
+    const duplicate=await ctx.db.prepare(`SELECT 1 AS present FROM subscription_refunds WHERE
+      scope=? AND refund_id=? AND subscription_id=? AND checkout_id=? AND charge_id=? AND refunded_cents=? AND original_cents=?`)
+      .bind(ctx.key,event.refundId,event.subscriptionId,event.checkoutId,event.chargeId,event.refundedCents,event.originalCents).first();
+    return duplicate?reply({received:true,duplicate:true}):fail('refund_unmatched',409);
   }
   const charge = paid ? event.chargeId : null;
   // All conflict checks and the durable receipt are a single SQLite write.
@@ -329,11 +358,64 @@ export async function releaseSavedProject(request, env, projectKey) {
   } catch { return false; }
 }
 
+async function editor(ctx,request,userId) {
+  const period=await activePeriod(ctx,userId,Date.now());
+  const plan=getSubscriptionPlan(period?.plan_id);
+  if(!plan) return fail('subscription_required',403);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([ctx.key,userId])));
+  const library=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  if(request.method==='GET')return reply({library,plan:plan.tier});
+  if(request.headers.get('Origin')!==ctx.scope.origin || request.headers.get('X-Requested-With')!=='fetch' ||
+    request.headers.get('Content-Type')!=='application/json') return fail('forbidden',403);
+  const length=Number(request.headers.get('Content-Length'));
+  if(!Number.isSafeInteger(length)||length<1||length>1024)return fail('size',413);
+  const op=await request.json().catch(()=>null);
+  const uuid=s=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(s);
+  if(!op || op.library!==library || !uuid(op.id))return fail('invalid_item',400);
+  const {kind,key}=op;
+  const db=ctx.db, now=Date.now(), who=[ctx.key,userId];
+  const active=`EXISTS(SELECT 1 FROM subscription_paid_periods WHERE scope=? AND user_id=? AND event_id=? AND start_ms<=? AND end_ms>?)`;
+  const check=[...who,period.event_id,now,now];
+  const bucket=monthlyBucket(period.anchor_ms,now);
+  let result;
+  if(['folder','preset'].includes(kind)){
+    if(plan.tier!=='pro')return fail('pro_required',403);
+    result=op.remove===true
+      ?await db.prepare('DELETE FROM editor_tools WHERE scope=? AND user_id=? AND kind=? AND item_id=?').bind(...who,kind,op.id).run()
+      :await db.prepare(`INSERT INTO editor_tools SELECT ?,?,?,? WHERE ${active}
+        AND (SELECT COUNT(*) FROM editor_tools WHERE scope=? AND user_id=? AND kind=?)<? ON CONFLICT DO NOTHING`)
+        .bind(...who,kind,op.id,...check,...who,kind,kind==='folder'?20:12).run();
+  }else if(kind==='save' && op.remove===true){
+    result=await db.prepare("DELETE FROM subscription_usage WHERE scope=? AND user_id=? AND kind='save' AND operation_id=?")
+      .bind(...who,op.id).run();
+  }else if(kind==='save'||kind==='copy'){
+    if(kind==='copy'&&!uuid(key))return fail('invalid_source',400);
+    // One statement reserves the new project and its copy allowance together.
+    const copy=kind==='copy';
+    const count="SELECT COUNT(*) FROM subscription_usage WHERE scope=? AND user_id=? AND kind=? AND bucket_ms=?";
+    const source="SELECT 1 FROM subscription_usage WHERE scope=? AND user_id=? AND kind='save' AND operation_id=?";
+    result=await db.prepare(`WITH slots(k,b) AS (SELECT 'save',0 UNION ALL SELECT 'copy',? WHERE ?=1)
+      INSERT INTO subscription_usage SELECT ?,?,k,?,b,? FROM slots
+      WHERE ${active} AND (${count})<? AND (?=0 OR (EXISTS(${source}) AND (${count})<?))
+      AND NOT EXISTS (SELECT 1 FROM subscription_usage WHERE scope=? AND user_id=? AND operation_id=?)`)
+      .bind(bucket,Number(copy),...who,op.id,now,...check,...who,'save',0,plan.limits.savedProjects,
+        Number(copy),...who,copy?key:'',...who,'copy',bucket,plan.limits.copiesPerMonth,...who,op.id).run();
+    if(result.meta?.changes===(copy?2:1))return reply({ok:true});
+    return fail('project_or_copy_limit',409);
+  }else if(kind==='export'&&uuid(key)){
+    result=await db.prepare(`INSERT INTO subscription_usage SELECT ?,?,'use',?,?,? WHERE ${active}
+      AND EXISTS (SELECT 1 FROM subscription_usage WHERE scope=? AND user_id=? AND kind='save' AND operation_id=?)
+      AND (SELECT COUNT(*) FROM subscription_usage WHERE scope=? AND user_id=? AND kind='use' AND bucket_ms=?)<?
+      ON CONFLICT DO NOTHING`).bind(...who,op.id,bucket,now,...check,...who,key,...who,bucket,plan.limits.usesPerMonth).run();
+  }else return fail('invalid_operation',400);
+  return result.meta?.changes===1 ? reply({ok:true}) : fail('limit_or_missing_item',409);
+}
+
 async function dispatch(request, env, ctx) {
   const url = new URL(request.url);
-  const route = /^\/api\/pay\/(status|checkout|portal|entitlements|webhook)\/?$/.exec(url.pathname)?.[1];
+  const route = /^\/api\/pay\/(status|checkout|portal|entitlements|webhook|editor)\/?$/.exec(url.pathname)?.[1];
   if (!route) return fail('not_found', 404);
-  if (request.method !== (route === 'webhook' ? 'POST' : 'GET')) return fail('method', 405);
+  if (!(route==='editor' && request.method==='POST') && request.method !== (route === 'webhook' ? 'POST' : 'GET')) return fail('method', 405);
   if (route !== 'checkout' && url.search) return fail('invalid_parameters', 400);
   if (!['status', 'checkout'].includes(route) && !(await ownership(ctx))) return fail();
   if (route === 'webhook') return notification(ctx, request);
@@ -350,6 +432,7 @@ async function dispatch(request, env, ctx) {
       plans: subscriptionPlans.map(plan => terms(plan.id, customer?.eligible === true)) });
   }
   if (!userId) return fail('login_required', 401);
+  if (route === 'editor') return editor(ctx,request,userId);
   if (route === 'checkout') return checkout(ctx, userId, url);
   if (route === 'portal') return portal(ctx, userId);
   return reply(await entitlement(ctx, userId));

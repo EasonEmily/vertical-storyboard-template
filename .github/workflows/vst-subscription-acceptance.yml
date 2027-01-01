@@ -1,0 +1,26 @@
+name: Isolated subscription tests
+on:
+  push:
+    branches:
+      - codex/vst-verified-billing-20261230
+permissions:
+  contents: read
+jobs:
+  subscriptions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install only the locked Waffo SDK without lifecycle scripts
+        run: |
+          sdk=$(node -p "require('./package-lock.json').packages['node_modules/@waffo/pancake-ts'].version")
+          test "$sdk" = '0.30.0'
+          npm install --prefix "$RUNNER_TEMP/vst-sdk" --ignore-scripts --no-audit --no-fund "@waffo/pancake-ts@$sdk"
+          ln -s "$RUNNER_TEMP/vst-sdk/node_modules" node_modules
+      - name: Run offline billing and account tests without live credentials
+        run: env -i PATH="$PATH" node --test tests/*.test.mjs

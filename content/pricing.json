@@ -14,7 +14,7 @@
     {
       "id": "plans",
       "title": "Storyboard plans",
-      "body": "Choose monthly or yearly billing in US dollars. Annual plans include a 20% discount every year. Solo is $40 per year instead of $50. Pro is $72 per year instead of $90. Annual subscriptions renew at the discounted price until canceled.",
+      "body": "Choose monthly or yearly billing in US dollars. Solo costs $40 per year and Pro costs $72 per year. Annual plans renew at the same price each year until canceled.",
       "items": [
         {
           "title": "Free",
@@ -22,18 +22,18 @@
         },
         {
           "title": "Solo",
-          "body": "For independent creators who reuse boards."
+          "body": "Save up to 20 storyboard projects in this browser. Each month, make up to 20 editable copies and export up to 40 PDFs from saved projects."
         },
         {
           "title": "Pro",
-          "body": "For producers keeping multiple shoots in rotation."
+          "body": "Save up to 80 storyboard projects in this browser. Organize them with 20 folders and 12 layout presets. Each month, make up to 80 editable copies and export up to 120 PDFs from saved projects."
         }
       ]
     },
     {
       "id": "comparison",
       "title": "Compare plan limits",
-      "body": "The limits for each paid plan are the same with monthly or yearly billing.",
+      "body": "Monthly allowances apply to both monthly and yearly plans. Saved notes and images stay in this browser. Use the same account and browser to reopen them. Clearing site data removes local copies.",
       "table": {
         "columns": [
           "Allowance",

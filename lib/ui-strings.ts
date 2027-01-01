@@ -23,7 +23,6 @@ export const billingWords = {
   newCustomer: 'Eligible new customers only. Otherwise {regular} for the first month.',
   eligible: 'New-customer offer for your first month only.',
   renewMonthly: 'Automatically renews at {amount} USD every month until canceled.',
-  annualDiscount: 'Save {percent}% on the {list} annual price. Your discount applies every year.',
   renewYearly: 'Automatically renews at {amount} USD every year until canceled.',
   choose: 'Choose {name} · {period}', signInChoose: 'Sign in for {name} · {period}',
   checking: 'Checking…', refresh: 'Refresh subscription',

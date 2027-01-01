@@ -5,6 +5,7 @@ import type {UiStrings} from '@/lib/ui-strings';
 import {flushSync} from 'react-dom';
 import {compose,readPhoto} from './paper';
 import {ReviewFields,ReviewPrintSheet,reviewExample,reviewForPrint,type ReviewShot} from './TikTokReview';
+import {SavedProjects} from './SavedProjects';
 import styles from './tiktok-review.module.css';
 
 type BoardShot=ReviewShot&{time?:string;caption?:string;position?:string;eyeline?:string;pose?:string;hold?:string};
@@ -202,6 +203,9 @@ export function Board({ui,initialNotes,mode,notesFirst=false,musicExample,shorts
    </div>
    {shorts&&<label className="shorts-notes">Shooting notes<textarea name="shooting-notes" rows={2} placeholder="Camera marks, props or extra takes" value={board.shootingNotes??''} onChange={e=>change({...board,shootingNotes:e.target.value})}/></label>}
    </fieldset>
+   {/* Specialty boards include fields the saved-project format cannot retain. */}
+   {!tiktok&&!shorts&&!dialogue&&!animation&&<SavedProjects sheet={board} disabled={busy} open={next=>change(next)}
+    prepare={async s=>(await compose(s.shots.slice(0,s.frames),ui,()=>{},s.paper)).blob}/>}
    <div className="finish">
     <PrimaryAction data-tool-run="board" aria-disabled={busy} onClick={()=>output(true)}>{shorts?(busy?'Preparing script…':'Download shooting script (TXT)'):state==='working'?ui.generating:loading!==undefined?ui.reading:filled?ui.filled:ui.blank}</PrimaryAction>
     {shorts?historyControls:<button disabled={busy} onClick={()=>open?show(false):output(false)}>{open?ui.close:ui.preview}</button>}
